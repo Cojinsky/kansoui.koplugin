@@ -1,0 +1,344 @@
+-- SPDX-License-Identifier: GPL-3.0-only
+local Device=require("device")
+local Screen=Device.screen
+local UI=require("ui/uimanager")
+local Input=require("ui/widget/container/inputcontainer")
+local Widget=require("ui/widget/container/widgetcontainer")
+local Geom=require("ui/geometry")
+local Range=require("ui/gesturerange")
+local Info=require("ui/widget/infomessage")
+local Dialog=require("ui/widget/buttondialog")
+local BL=require("ui/widget/booklist")
+local lfs=require("libs/libkoreader-lfs")
+local log=require("logger")
+local D=require("kansodata")
+local draw=require("kansodraw")
+local S=G_reader_settings
+local K=Widget:extend{name="kansoui",is_doc_only=false}
+local Home=Input:extend{covers_fullscreen=true,stop_events_propagation=true}
+local function note(s) UI:show(Info:new{text=s}) end
+local function safe(f)
+    local ok,e=pcall(f)
+    if not ok then log.warn("Kanso",e); note("Operazione non disponibile. Controlla il plugin o il file selezionato.") end
+end
+local function menu(title,items)
+    local dialog,rows=nil,{}
+    for _,row in ipairs(items) do
+        local cb=row[2]
+        rows[#rows+1]={{text=row[1],callback=function() UI:close(dialog); safe(cb) end}}
+    end
+    dialog=Dialog:new{title=title,buttons=rows}
+    UI:show(dialog)
+end
+local function exists(f,mode) return f and lfs.attributes(f,"mode")==mode end
+function K:onDispatcherRegisterActions()
+    require("dispatcher"):registerAction("kansoui_home",{category="none",event="KansoHome",title="Kanso UI · Home",filemanager=true})
+end
+function K:init()
+    if self.ui.document then return end
+    self:onDispatcherRegisterActions()
+    self.ui.menu:registerToMainMenu(self)
+    if S:isTrue("kanso_auto") then
+        self.ui:registerPostInitCallback(function()
+            UI:nextTick(function()
+                if require("apps/filemanager/filemanager").instance==self.ui and UI:getTopmostVisibleWidget()==self.ui then self:onKansoHome() end
+            end)
+        end)
+    end
+end
+function K:onSaveSettings()
+    if self.ui.document and self.ui.doc_settings then
+        local ok,err=pcall(D.snapshot,self.ui)
+        if not ok then log.warn("Kanso position",err) end
+    end
+end
+function K:onCloseDocument() self:onSaveSettings() end
+function K:addToMainMenu(items)
+    items.kansoui={text="Kanso UI · Home",sorting_hint="tools",callback=function()
+        UI:nextTick(function() self:onKansoHome() end)
+    end}
+end
+function K:onKansoHome()
+    if self.ui.document or self.home then return end
+    safe(function()
+        local w=Home:new{owner=self,fm=self.ui}
+        self.home=w
+        UI:show(w)
+        w:queue()
+    end)
+    return true
+end
+function Home:init()
+    self.dimen=Geom:new{x=0,y=0,w=Screen:getWidth(),h=Screen:getHeight()}
+    self.ges_events={}
+    for _,g in ipairs({"tap","hold","swipe"}) do
+        self.ges_events["Kanso"..g]={Range:new{ges=g,range=self.dimen}}
+    end
+    self.key_events={Back={{"Back"}},Next={{"RPgFwd"},{"LPgFwd"},{"PgFwd"}},Prev={{"RPgBack"},{"LPgBack"},{"PgBack"}}}
+    self.cache={}
+    self.quotes={}
+    local f=io.open(self.owner.path.."/citazioni.txt","r")
+    if f then
+        for line in f:lines() do
+            if line:find("%S") then self.quotes[#self.quotes+1]=line:gsub("\r","") end
+        end
+        f:close()
+    end
+    if #self.quotes==0 then self.quotes={"Un altro capitolo e poi spengo la luce."} end
+    self:quoteNext()
+    self:reload()
+end
+function Home:quoteNext()
+    local i=(S:readSetting("kanso_quote",0)%#self.quotes)+1
+    self.quote=self.quotes[i]
+    S:saveSetting("kanso_quote",i)
+end
+function Home:loadBook(item)
+    item.title=item.name:gsub("%.[^%.]+$","")
+    item.line1="Da iniziare"
+    if item.dir then item.title=item.name;return end
+    pcall(function()
+        if BL.hasBookBeenOpened(item.path) then
+            local s=BL.getDocSettings(item.path)
+            local props=s:readSetting("doc_props") or {}
+            if props.title and props.title~="" then item.title=props.title end
+            item.author=props.authors
+            item.r,item.line1,item.line2,item.pages=D.read(s)
+        end
+    end)
+end
+function Home:updateWifi()
+    pcall(function()
+        if Device:hasWifiToggle() then self.wifi=require("ui/network/manager"):isWifiOn() or false end
+    end)
+end
+function Home:onResume()
+    if not self.closed then
+        self:updateWifi()
+        UI:setDirty(self,"ui")
+    end
+end
+function Home:reload()
+    self:updateWifi()
+    local path=S:readSetting("kanso_root") or S:readSetting("home_dir")
+    if not S:readSetting("kanso_root") and exists("/mnt/us/libri","directory") and (not path or path=="/mnt/us" or path=="/mnt/us/documents") then path="/mnt/us/libri" end
+    if not exists(path,"directory") then
+        path=self.fm.file_chooser.path
+    end
+    self.root=path
+    self.shelves=D.list(lfs,path,true)
+    local order={libri=1,manga=2,fumetti=3,comics=4,pdf=5}
+    table.sort(self.shelves,function(a,b)
+        local x,y=a.name:lower(),b.name:lower()
+        if (order[x] or 6)==(order[y] or 6) then return x<y end
+        return (order[x] or 6)<(order[y] or 6)
+    end)
+    local wanted=S:readSetting("kanso_shelf","Manga")
+    self.tab=1
+    for i,v in ipairs(self.shelves) do if v.name==wanted then self.tab=i end end
+    self.hero=nil
+    local last=S:readSetting("lastfile")
+    if exists(last,"file") then
+        self.hero={path=last,name=last:match("[^/]+$")}
+        self:loadBook(self.hero)
+        if not self.hero.author then
+            pcall(function()
+                local props=self.fm.bookinfo:getDocProps(last,nil,true)
+                self.hero.author=props.authors
+                self.hero.title=props.title or self.hero.title
+            end)
+        end
+    end
+    self:selectTab(self.tab)
+end
+function Home:selectTab(i)
+    self.tab=i
+    local tab=self.shelves[i]
+    self.folder=tab and tab.path or self.root
+    if tab then S:saveSetting("kanso_shelf",tab.name) end
+    self.items,self.ok=D.list(lfs,self.folder,false)
+    self:page(1)
+end
+function Home:page(n)
+    self.pages=math.max(1,math.ceil(#self.items/4))
+    self.num=(n-1)%self.pages+1
+    self.visible={}
+    for j=1,4 do
+        local v=self.items[(self.num-1)*4+j]
+        if v then self:loadBook(v);self.visible[j]=v end
+    end
+    self:refresh()
+end
+function Home:refresh()
+    if self.owner.home==self then UI:setDirty(self,"ui");self:queue() end
+end
+function Home:queue()
+    self.rev=(self.rev or 0)+1
+    local rev=self.rev
+    local todo,keep={},{}
+    local function add(v)
+        if not v or v.dir then return end
+        keep[v.path]=true
+        if self.cache[v.path]==nil then todo[#todo+1]=v.path end
+    end
+    add(self.hero)
+    for _,v in ipairs(self.visible) do add(v) end
+    for path,b in pairs(self.cache) do
+        if not keep[path] then if b then b:free() end; self.cache[path]=nil end
+    end
+    if S:isTrue("kanso_text") then return end
+    local function batch()
+        if self.closed or rev~=self.rev then return end
+        local path=table.remove(todo,1)
+        if not path then return end
+        if self.cache[path]==nil then
+            local ok,b=pcall(function()
+                local img=self.fm.bookinfo:getCoverImage(nil,path)
+                if img then
+                    local w=math.floor(self.dimen.w*(self.hero and path==self.hero.path and 0.26 or 0.225))
+                    return require("ui/renderimage"):scaleBlitBuffer(img,w,math.floor(w*1.35),true)
+                end
+            end)
+            self.cache[path]=ok and b or false
+        end
+        if #todo>0 then UI:scheduleIn(0.06,batch) else UI:setDirty(self,"ui") end
+    end
+    if #todo>0 then UI:scheduleIn(0.12,batch) end
+end
+function Home:onCloseWidget()
+    self.closed=true
+    self.owner.home=nil
+    for _,b in pairs(self.cache) do if b then b:free() end end
+    self.cache={}
+    UI:setDirty(nil,"full")
+end
+function Home:onBack() UI:close(self);return true end
+function Home:onHome() return self:onBack() end
+function Home:onSetDimensions() if not self.closed then self:onBack() end end
+function Home:onNext() self:page(self.num+1);return true end
+function Home:onPrev() self:page(self.num-1);return true end
+function Home:browse(path)
+    self:onBack()
+    if exists(path,"directory") then self.fm.file_chooser:changeToPath(path) end
+end
+function Home:open(v,info)
+    if not v then self:browse(self.root);return end
+    if v.dir then self:browse(v.path);return end
+    if not exists(v.path,"file") then self:reload();return end
+    if info then
+        local bit=self.fm.bookinfoit
+        if bit and bit.open then bit:open(v.path) else self.fm.bookinfo:show(v.path) end
+    else
+        self:onBack()
+        require("apps/reader/readerui"):showReader(v.path)
+    end
+end
+function Home:rss()
+    local rss=self.fm.newsdownloader or self.fm.news_downloader
+    if not rss then note("Attiva News Downloader nel gestore plugin di KOReader e riavvia.");return end
+    rss:lazyInitialization()
+    menu("RSS · Notizie",{
+        {"Leggi gli articoli scaricati",function() self:browse(rss.download_dir) end},
+        {"Aggiorna i feed",function() require("ui/network/manager"):runWhenOnline(function() rss:loadConfigAndProcessFeedsWithUI() end) end},
+        {"Gestisci le fonti",function() require("ui/trapper"):wrap(function() rss:viewFeedList() end) end},
+        {"Chiudi",function() end}})
+end
+function Home:transfer()
+    local rows={{"Apri la cartella dei libri",function() self:browse(self.root) end}}
+    if self.fm.calibre then rows[#rows+1]={"Connetti a Calibre",function() self:onBack();self.fm.calibre:onStartWirelessConnection() end} end
+    local ls=self.fm.localsend
+    if ls and ls.onToggleLocalSend then
+        rows[#rows+1]={"LocalSend · Attiva / disattiva ricezione",function() self:onBack();ls:onToggleLocalSend() end}
+    end
+    if ls and ls.onShowLocalSendFileSendFlow then
+        rows[#rows+1]={"LocalSend · Invia file",function() self:onBack();ls:onShowLocalSendFileSendFlow() end}
+    end
+    local kf=self.fm.kindlefetch or self.fm.KindleFetch
+    if kf and kf.onKindleFetch then
+        rows[#rows+1]={"KindleFetch · Cerca",function() self:onBack();kf:onKindleFetch() end}
+    end
+    rows[#rows+1]={"Torna a KOReader",function() self:onBack() end}
+    menu("Trasferisci",rows)
+end
+function Home:options()
+    local function switch(k) S:saveSetting(k,not S:isTrue(k));self:refresh() end
+    local function state(k) return S:isTrue(k) and "Sì" or "No" end
+    menu("Kanso UI · 0.2 Alpha 2",{
+        {"Nome nel saluto…",function()
+            local d
+            d=require("ui/widget/inputdialog"):new{title="Il tuo nome",input=S:readSetting("kanso_name",""),
+                buttons={{{text="Annulla",callback=function() UI:close(d) end},
+                    {text="Salva",callback=function()
+                        local name=d:getInputText()
+                        if name:find("%S") then S:saveSetting("kanso_name",name) end
+                        UI:close(d);self:refresh()
+                    end}}}}
+            UI:show(d);d:onShowKeyboard()
+        end},
+        {"Cartella degli scaffali…",function()
+            UI:show(require("ui/widget/pathchooser"):new{path=self.root,select_file=false,show_files=false,onConfirm=function(path)
+                S:saveSetting("kanso_root",path);self:reload()
+            end})
+        end},
+        {"Avvio nel gestore file · "..state("kanso_auto"),function() switch("kanso_auto") end},
+        {"Solo testo · "..state("kanso_text"),function() switch("kanso_text") end},
+        {"Citazioni preferite",function()
+            local t={}
+            for q in pairs(S:readSetting("kanso_stars",{})) do t[#t+1]=q end
+            table.sort(t);note(#t>0 and table.concat(t,"\n\n") or "Tocca il segnalibro per salvare una frase.")
+        end},
+        {"Aggiorna scaffali",function()
+            for _,b in pairs(self.cache) do if b then b:free() end end
+            self.cache={};self:reload()
+        end},
+        {"Torna a KOReader",function() self:onBack() end},
+        {"Chiudi",function() end}})
+end
+function Home:touch(g,hold)
+    local x,y=g.pos.x*720/self.dimen.w,g.pos.y*930/self.dimen.h
+    if y<125 and x>470 then
+        if hold then note(self.quote)
+        elseif x>=650 then
+            local t=S:readSetting("kanso_stars",{})
+            t[self.quote]=not t[self.quote] or nil;S:saveSetting("kanso_stars",t)
+        else self:quoteNext() end
+        UI:setDirty(self,"ui")
+    elseif y<145 then self:onBack()
+    elseif y<445 then self:open(self.hero,hold or (x>=590 and y>340))
+    elseif y<495 then self:browse(self.folder)
+    elseif y<550 then
+        local i=math.floor((x-22)*self.count/676)+self.start
+        if self.shelves[i] then self:selectTab(i) end
+    elseif y<850 then
+        local v=self.visible[math.floor((x-20)/170)+1]
+        if v then self:open(v,hold) end
+    else
+        local i=math.floor(x/120)
+        if i==0 then self:quoteNext();self:reload()
+        elseif i==1 then self:browse(self.root)
+        elseif i==2 then self:rss()
+        elseif i==3 then self:transfer()
+        elseif i==4 then
+            if self.fm.statistics then self.fm.statistics:onShowTimeRange() else note("Attiva Statistiche di lettura in KOReader.") end
+        else self:options() end
+    end
+end
+function Home:onKansotap(_,g) safe(function() self:touch(g,false) end);return true end
+function Home:onKansohold(_,g) safe(function() self:touch(g,true) end);return true end
+function Home:onKansoswipe(_,g)
+    if g.direction=="south" then return self:onBack() end
+    if g.direction=="west" or g.direction=="east" then
+        local d=g.direction=="west" and 1 or -1
+        if g.pos.y*930/self.dimen.h<550 and #self.shelves>0 then self:selectTab((self.tab-1+d)%#self.shelves+1)
+        else self:page(self.num+d) end
+    end
+    return true
+end
+function Home:paintTo(bb,x,y)
+    local ok,err=pcall(draw,self,bb,x,y)
+    if not ok and not self.failed then
+        self.failed=true;log.err("Kanso draw",err)
+        UI:nextTick(function() if not self.closed then self:onBack();note("Errore di disegno di Kanso. Controlla crash.log.") end end)
+    end
+end
+return K
