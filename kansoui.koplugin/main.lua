@@ -35,7 +35,10 @@ function K:onDispatcherRegisterActions()
     require("dispatcher"):registerAction("kansoui_home",{category="none",event="KansoHome",title="Kanso UI · Home",filemanager=true})
 end
 function K:init()
-    if self.ui.document then return end
+    if self.ui.document then
+        self.ui.menu:registerToMainMenu(self)
+        return
+    end
     self:onDispatcherRegisterActions()
     self.ui.menu:registerToMainMenu(self)
     local returning=D.returnHome
@@ -66,6 +69,19 @@ function K:onCloseDocument()
     end)
 end
 function K:addToMainMenu(items)
+    if self.ui.document then
+        items.kansoui={text="Kanso UI · Lettura",sorting_hint="tools",callback=function()
+            menu("Kanso · Lettura",{
+                {"Continua a leggere",function() end},
+                {"Torna alla Home Kanso",function()
+                    if self.ui.onClose then self.ui:onClose() else note("Chiudi il documento dal menu KOReader.") end
+                end},
+                {"Profilo fumetti: istruzioni",function()
+                    note("Menu inferiore: Adatta → intero; Ritaglio pagina → nessuno; Modalità di visualizzazione → pagina. Le impostazioni del documento non vengono modificate automaticamente.")
+                end}})
+        end}
+        return
+    end
     items.kansoui={text="Kanso UI · Home",sorting_hint="tools",callback=function()
         UI:nextTick(function() self:onKansoHome() end)
     end}
@@ -89,6 +105,8 @@ function Home:init()
     end
     self.key_events={Back={{"Back"}},Next={{"RPgFwd"},{"LPgFwd"},{"PgFwd"}},Prev={{"RPgBack"},{"LPgBack"},{"PgBack"}}}
     self.cache={}
+    self.coverAge={}
+    self.coverClock=0
     self.quotes={}
     local f=io.open(self.owner.path.."/citazioni.txt","r")
     if f then
@@ -131,7 +149,7 @@ function Home:loadBook(item)
     if bit and bit.getCached then
         local ok,r=pcall(bit.getCached,bit,item.path)
         if ok and type(r)=="table" then
-            if r.comic_identity_url and type(r.display_title)=="string" and r.display_title~=""
+            if (r.comic_identity_url or r.author_source) and type(r.display_title)=="string" and r.display_title~=""
                 and (item.title==displayStem(item.name) or item.title==item.name:gsub("%.[^%.]+$","")) then
                 item.title=r.display_title
             end
@@ -424,9 +442,25 @@ function Home:queue()
     add(self.hero)
     for _,v in ipairs(self.visible) do add(v.cover or v) end
     self:countSeries(rev)
-    for path,b in pairs(self.cache) do
-        if not keep[path] then if b then b:free() end; self.cache[path]=nil end
+    -- Retain a bounded working set across tabs; never evict visible covers.
+    self.coverAge=self.coverAge or {}
+    self.coverClock=(self.coverClock or 0)+1
+    for path in pairs(keep) do self.coverAge[path]=self.coverClock end
+    local function trim()
+        local count,oldest,age=0,nil,math.huge
+        for path in pairs(self.cache) do
+            count=count+1
+            if not keep[path] and (self.coverAge[path] or 0)<age then
+                oldest,age=path,self.coverAge[path] or 0
+            end
+        end
+        if count>24 and oldest then
+            local b=self.cache[oldest];if b then b:free() end
+            self.cache[oldest]=nil;self.coverAge[oldest]=nil
+            return true
+        end
     end
+    while trim() do end
     if S:isTrue("kanso_text") then return end
     local function batch()
         if self.closed or rev~=self.rev then return end
@@ -440,11 +474,13 @@ function Home:queue()
                     return require("ui/renderimage"):scaleBlitBuffer(img,w,math.floor(w*1.35),true)
                 end
             end)
-            self.cache[path]=ok and b or false
+            self.cache[path]=ok and b or nil
+            while trim() do end
         end
-        if #todo>0 then UI:scheduleIn(0.06,batch) else UI:setDirty(self,"ui") end
+        UI:setDirty(self,"ui")
+        if #todo>0 then UI:scheduleIn(0.06,batch) end
     end
-    if #todo>0 then UI:scheduleIn(0.12,batch) end
+    if #todo>0 then UI:scheduleIn(0.03,batch) end
 end
 function Home:onCloseWidget()
     self.closed=true
@@ -514,7 +550,7 @@ end
 function Home:options()
     local function switch(k) S:saveSetting(k,not S:isTrue(k));self:refresh() end
     local function state(k) return S:isTrue(k) and "Sì" or "No" end
-    menu("Kanso UI · 0.2 Alpha 3",{
+    menu("Kanso UI · 0.2 Alpha 4",{
         {"Nome nel saluto…",function()
             local d
             d=require("ui/widget/inputdialog"):new{title="Il tuo nome",input=S:readSetting("kanso_name",""),
@@ -542,7 +578,7 @@ function Home:options()
         {"Ordina scaffali…",function() self:sortShelves() end},
         {"Aggiorna scaffali",function()
             for _,b in pairs(self.cache) do if b then b:free() end end
-            self.cache={};self:reload()
+            self.cache={};self.coverAge={};self:reload()
         end},
         {"Torna a KOReader",function() self:onBack() end},
         {"Chiudi",function() end}})

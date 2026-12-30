@@ -271,9 +271,14 @@ return function(self,bb,x,y)
         image(h,104,161,173,263,true)
         local heading=cleanTitle(h)
         if #heading>15 then
-            local l,r=split(heading)
-            label(l,332,182,365,27)
-            label(r,332,217,365,27)
+            local lines,line={},""
+            for word in heading:gmatch("%S+") do
+                if #line+#word>25 and line~="" and #lines<2 then
+                    lines[#lines+1]=line;line=word
+                else line=line=="" and word or line.." "..word end
+            end
+            lines[#lines+1]=line
+            for i,v in ipairs(lines) do label(v,332,169+(i-1)*25,365,23) end
         else label(heading,332,205,365,43) end
         label(h.author or "Autore non indicato",334,252,360,24,"NotoSerif-Italic.ttf")
         box(335,284,286,16)
