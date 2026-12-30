@@ -265,8 +265,18 @@ return function(self,bb,x,y)
         rect(213,334,294,57);label("Apri la libreria",213,362,294,22,serif,true,W)
     end
     rect(22,446,676,1)
-    label("I miei scaffali",23,471,334,30)
-    label(self.num.." / "..self.pages,362,472,130,16,"cfont",true)
+    if self.series then
+        label("‹  "..self.series.title,23,471,310,22)
+    else label("I miei scaffali",23,471,314,30) end
+    if self.pages>1 then
+        if self.num>1 then
+            line(375,461,364,471,B);line(364,471,375,481,B)
+        end
+        label(self.num.." / "..self.pages,387,472,76,16,"cfont",true)
+        if self.num<self.pages then
+            line(475,461,486,471,B);line(486,471,475,481,B)
+        end
+    end
     label("Vedi tutti  ›",515,471,181,19,serif,true)
     local N=#self.shelves
     local paged=N>12
@@ -304,12 +314,49 @@ return function(self,bb,x,y)
         label(N==0 and "Libreria" or self.shelves[j].name,u+4,v+21,tw-8,18,serif,true,sel and W or B)
         if N>0 then hit(u,v-2,tw,row==0 and extra>0 and 44 or 55,j) end
     end
+    local function seriesCard(v,u,top,height)
+        local total=#v.volumes
+        local w=round(height*.69)
+        local left=u+(156-w)/2
+        local count=math.min(total,6)
+        local step=(w-12)/count
+        local rise=round(height*.15)
+        -- Page blocks and spines behind the front of the slipcase.
+        rect(left,top+rise-8,w,height-rise+8,B)
+        for j=0,count-1 do
+            local x0=left+6+j*step
+            local shade=BB.Color8(j%2==0 and 100 or 142)
+            rect(x0,top,step-1,rise,shade)
+            rect(x0+2,top+1,step-5,rise*.55,BB.Color8(232))
+            for k=1,3 do
+                rect(x0+2+(step-5)*k/4,top+1,.6,rise*.54,BB.Color8(185))
+            end
+            rect(x0+2,top+rise*.64,1,rise*.32,BB.Color8(185))
+        end
+        local ch=height-rise
+        local cw=round(ch*.74)
+        image(v.cover,left+(w-cw)/2,top+rise,cw,ch,false)
+        local badge=tostring(v.finished or "…").."/"..total
+        local bw=math.min(w,math.max(49,12+#badge*9))
+        rect(left+w-bw-1,top+rise-1,bw+2,27,W)
+        rect(left+w-bw,top+rise,bw,25,B)
+        label(badge,left+w-bw+2,top+rise+12,bw-4,16,serif,true,W)
+        local title1,title2=split(v.title)
+        rect(u,top+height,156,46,B)
+        label(title1,u+4,top+height+(title2=="" and 22 or 12),148,16,serif,true,W)
+        if title2~="" then label(title2,u+4,top+height+33,148,15,serif,true,W) end
+        label("Serie  ›",u,823,156,13,"cfont",true)
+    end
     for i,v in ipairs(self.visible) do
-        local u=26+(i-1)*170
-        local width=round(156*(211-extra)/211)
-        image(v,u+(156-width)/2,555+extra,width,211-extra,false)
-        label(v.title,u,786,156,17,serif,true)
-        label(v.dir and "Cartella  ›" or v.r and pct(v.r) or "Da iniziare",u,814,156,15,"cfont",true)
+        if v.volumes then
+            seriesCard(v,26+(i-1)*170,555+extra,211-extra)
+        else
+            local u=26+(i-1)*170
+            local width=round(156*(211-extra)/211)
+            image(v,u+(156-width)/2,555+extra,width,211-extra,false)
+            label(self.series and v.number and ("Vol. "..v.number) or v.title,u,786,156,17,serif,true)
+            label(v.dir and "Cartella  ›" or v.r and pct(v.r) or "Da iniziare",u,814,156,15,"cfont",true)
+        end
     end
     if #self.visible==0 then label(self.ok and "Nessun libro in questa cartella" or "Cartella non accessibile",25,680+extra/2,670,20,"cfont",true) end
     rect(22,835,676,2);rect(22,841,676,1)
