@@ -118,6 +118,39 @@ function Home:onResume()
         UI:setDirty(self,"ui")
     end
 end
+local function sortShelves(shelves,path)
+    local orders=S:readSetting("kanso_shelf_orders",{})
+    local rank={}
+    for i,name in ipairs(orders[path] or {}) do rank[name]=i end
+    local defaults={libri=1,manga=2,fumetti=3,comics=4,pdf=5}
+    table.sort(shelves,function(a,b)
+        local x,y=a.name:lower(),b.name:lower()
+        local i,j=rank[a.name],rank[b.name]
+        if i or j then return i~=nil and (j==nil or i<j) end
+        local p,q=defaults[x] or 6,defaults[y] or 6
+        if p~=q then return p<q end
+        if x==y then return a.name<b.name end
+        return x<y
+    end)
+end
+
+function Home:sortShelves()
+    if #self.shelves<2 then return note("Servono almeno due scaffali da riordinare.") end
+    local rows,root={},self.root
+    for i,shelf in ipairs(self.shelves) do rows[i]={text=shelf.name} end
+    UI:show(require("ui/widget/sortwidget"):new{
+        title="Ordina scaffali",item_table=rows,
+        callback=function()
+            local orders=S:readSetting("kanso_shelf_orders",{})
+            local names={}
+            for i,row in ipairs(rows) do names[i]=row.text end
+            orders[root]=names
+            S:saveSetting("kanso_shelf_orders",orders)
+            if not self.closed and self.root==root then self:reload() end
+        end,
+    })
+end
+
 function Home:reload()
     self:updateWifi()
     local path=S:readSetting("kanso_root") or S:readSetting("home_dir")
@@ -127,12 +160,7 @@ function Home:reload()
     end
     self.root=path
     self.shelves=D.list(lfs,path,true)
-    local order={libri=1,manga=2,fumetti=3,comics=4,pdf=5}
-    table.sort(self.shelves,function(a,b)
-        local x,y=a.name:lower(),b.name:lower()
-        if (order[x] or 6)==(order[y] or 6) then return x<y end
-        return (order[x] or 6)<(order[y] or 6)
-    end)
+    sortShelves(self.shelves,path)
     local wanted=S:readSetting("kanso_shelf","Manga")
     self.tab=1
     for i,v in ipairs(self.shelves) do if v.name==wanted then self.tab=i end end
@@ -287,6 +315,7 @@ function Home:options()
             for q in pairs(S:readSetting("kanso_stars",{})) do t[#t+1]=q end
             table.sort(t);note(#t>0 and table.concat(t,"\n\n") or "Tocca il segnalibro per salvare una frase.")
         end},
+        {"Ordina scaffali…",function() self:sortShelves() end},
         {"Aggiorna scaffali",function()
             for _,b in pairs(self.cache) do if b then b:free() end end
             self.cache={};self:reload()
