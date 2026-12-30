@@ -93,8 +93,15 @@ function Home:quoteNext()
     self.quote=self.quotes[i]
     S:saveSetting("kanso_quote",i)
 end
+-- Strip the publisher suffix only after a volume number. Keep the actual path.
+local function displayStem(name)
+    local stem=name:gsub("%.[^%.]+$",""):gsub("_"," "):gsub("%s+"," ")
+    local core=stem:match("^(.-%s%d%d?%d?)%s+[Bb][Aa][Oo]%f[%A]")
+    return core or stem
+end
+
 function Home:loadBook(item)
-    item.title=item.name:gsub("%.[^%.]+$","")
+    item.title=displayStem(item.name)
     item.line1="Da iniziare"
     if item.dir then item.title=item.name;return end
     pcall(function()
@@ -173,7 +180,7 @@ function Home:reload()
             pcall(function()
                 local props=self.fm.bookinfo:getDocProps(last,nil,true)
                 self.hero.author=props.authors
-                self.hero.title=props.title or self.hero.title
+                if props.title and props.title~="" then self.hero.title=props.title end
             end)
         end
     end
@@ -181,7 +188,7 @@ function Home:reload()
 end
 -- Series are virtual. Never change names, paths or KOReader sidecars.
 local function volumeName(name)
-    local stem=name:gsub("%.[^%.]+$",""):gsub("_"," "):gsub("%s+"," ")
+    local stem=displayStem(name)
     stem=stem:gsub("%s*%(%d%d%d%d%)%s*$",""):gsub("(%d+)%s+[Dd][Ii]%s+%d+$","%1")
     local title,num=stem:match("^(.-)[ .%-#]+(%d+)%s*$")
     if not title then title,num=stem:match("^(.-)%s+[Vv][Oo][Ll]%.?(%d+)$") end
