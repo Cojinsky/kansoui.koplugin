@@ -216,7 +216,7 @@ return function(self,bb,x,y)
     local days={"Dom","Lun","Mar","Mer","Gio","Ven","Sab"}
     local months={"gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","dic"}
     -- Reserve the corners for the Kindle sleep overlay.
-    label(os.date("%H:%M").."    "..days[now.wday].." "..now.day.." "..months[now.month],94,21,254,19)
+    label((self.sleeping and "" or os.date("%H:%M")).."    "..days[now.wday].." "..now.day.." "..months[now.month],94,21,254,19)
     local function limit(n) return math.max(0,math.min(100,round(n))) end
     local ok,light=pcall(function()
         local pd=Device:getPowerDevice()

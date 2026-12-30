@@ -1,0 +1,14 @@
+Kanso UI 0.2.0 Alpha.3 • 30 dicembre 2026
+Prova locale per KOReader. Installa separatamente da BookInfo IT.
+Chiudi KOReader, salva sul PC la versione precedente e le impostazioni.
+Copia solo kansoui.koplugin in koreader/plugins, conservando il tuo citazioni.txt se personalizzato.
+Riavvia KOReader. Dal gestore file apri Strumenti → Kanso UI · Home. In Opzioni verifica Alpha 3.
+
+Prove su Oasis
+- Attendi il cambio del minuto nella Home. Prova sospensione e risveglio. Durante la sospensione Kanso nasconde la propria ora se riceve l'evento in tempo. L'orologio di sistema resta sotto il controllo del Kindle.
+- Opzioni → Ordina scaffali. Cambia ordine e controlla che resti dopo il riavvio.
+- Apri una serie. Prova la griglia, il tocco prolungato per informazioni e i tasti fisici se ci sono più di nove volumi. Il contatore usa lo stato di lettura completata di KOReader.
+- Apri un volume e torna al gestore file. Il ritorno alla Home è attivo per impostazione predefinita e si può disattivare nelle Opzioni. L'avvio nel gestore file è un'impostazione separata.
+- Verifica titolo e autore di un fumetto già identificato da BookInfo IT. La Home consulta la cache locale per il percorso esatto, senza avviare ricerche online. I metadati locali hanno precedenza.
+- In caso di problemi chiudi KOReader e ripristina la cartella precedente. Le preferenze di ordinamento restano nelle impostazioni.
+Test locali con texlua tests/test_pagine.lua e texlua tests/test_alpha3.lua dalla radice estratta. Interfaccia simulata. Rendering E Ink e sospensione da verificare sul dispositivo.

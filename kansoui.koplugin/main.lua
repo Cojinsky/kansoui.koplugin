@@ -38,7 +38,9 @@ function K:init()
     if self.ui.document then return end
     self:onDispatcherRegisterActions()
     self.ui.menu:registerToMainMenu(self)
-    if S:isTrue("kanso_auto") then
+    local returning=D.returnHome
+    D.returnHome=nil
+    if returning or S:isTrue("kanso_auto") then
         self.ui:registerPostInitCallback(function()
             UI:nextTick(function()
                 if require("apps/filemanager/filemanager").instance==self.ui and UI:getTopmostVisibleWidget()==self.ui then self:onKansoHome() end
@@ -52,7 +54,17 @@ function K:onSaveSettings()
         if not ok then log.warn("Kanso position",err) end
     end
 end
-function K:onCloseDocument() self:onSaveSettings() end
+function K:onCloseDocument()
+    self:onSaveSettings()
+    if not self.ui.document or S:isTrue("kanso_no_return") then return end
+    D.returnHome=true
+    UI:nextTick(function()
+        if not D.returnHome then return end
+        D.returnHome=nil
+        local fm=require("apps/filemanager/filemanager").instance
+        if fm and fm.kansoui and UI:getTopmostVisibleWidget()==fm then fm.kansoui:onKansoHome() end
+    end)
+end
 function K:addToMainMenu(items)
     items.kansoui={text="Kanso UI · Home",sorting_hint="tools",callback=function()
         UI:nextTick(function() self:onKansoHome() end)
@@ -65,6 +77,7 @@ function K:onKansoHome()
         self.home=w
         UI:show(w)
         w:queue()
+        w:startClock()
     end)
     return true
 end
@@ -97,7 +110,7 @@ end
 local function displayStem(name)
     local stem=name:gsub("%.[^%.]+$",""):gsub("_"," "):gsub("%s+"," ")
     local core=stem:match("^(.-%s%d%d?%d?)%s+[Bb][Aa][Oo]%f[%A]")
-    return core or stem
+    return core or (stem:gsub("%s+%[[Aa]%d+%]$",""):gsub("%s+RCS %d%d%d%d %d%d %d%d c2c$",""):gsub("%s+RCS %d%d%d%d %d%d %d%d$",""))
 end
 
 function Home:loadBook(item)
@@ -113,14 +126,47 @@ function Home:loadBook(item)
             item.r,item.line1,item.line2,item.pages=D.read(s)
         end
     end)
+    -- Only read the entry for this exact path. Prefer local metadata.
+    local bit=self.fm.bookinfoit
+    if bit and bit.getCached then
+        local ok,r=pcall(bit.getCached,bit,item.path)
+        if ok and type(r)=="table" then
+            if r.comic_identity_url and type(r.display_title)=="string" and r.display_title~=""
+                and (item.title==displayStem(item.name) or item.title==item.name:gsub("%.[^%.]+$","")) then
+                item.title=r.display_title
+            end
+            if (not item.author or item.author=="") and r.author_source and type(r.author)=="string" and r.author~="" then
+                item.author=r.author
+            end
+        end
+    end
 end
 function Home:updateWifi()
     pcall(function()
         if Device:hasWifiToggle() then self.wifi=require("ui/network/manager"):isWifiOn() or false end
     end)
 end
+function Home:startClock()
+    if self.clockTick then UI:unschedule(self.clockTick) end
+    self.clockTick=function()
+        if self.closed or self.sleeping then return end
+        if UI:getTopmostVisibleWidget()==self then
+            local d=self.dimen
+            UI:setDirty(self,"ui",Geom:new{x=0,y=0,w=d.w,h=math.ceil(d.h*0.065)})
+        end
+        UI:scheduleIn(60-tonumber(os.date("%S")),self.clockTick)
+    end
+    UI:scheduleIn(60-tonumber(os.date("%S")),self.clockTick)
+end
+function Home:onSuspend()
+    self.sleeping=true
+    if self.clockTick then UI:unschedule(self.clockTick) end
+    if not self.closed and UI:getTopmostVisibleWidget()==self then UI:setDirty(self,"ui") end
+end
 function Home:onResume()
     if not self.closed then
+        self.sleeping=false
+        self:startClock()
         self:updateWifi()
         UI:setDirty(self,"ui")
     end
@@ -246,7 +292,8 @@ local function folderSeries(v)
     for _,file in ipairs(files) do
         if file.dir then return end -- preserve access to nested folders
         local _,number=volumeName(file.name)
-        file.number=number or tonumber(file.name:match("^(%d%d?%d?)%D"))
+        local issue=displayStem(file.name):match("^.-%s+(%d%d?%d?)%s+%S")
+        file.number=number or tonumber(issue) or tonumber(file.name:match("^(%d%d?%d?)%D"))
     end
     table.sort(files,volumeLess)
     v.volumes=files
@@ -401,6 +448,7 @@ function Home:queue()
 end
 function Home:onCloseWidget()
     self.closed=true
+    if self.clockTick then UI:unschedule(self.clockTick);self.clockTick=nil end
     self.owner.home=nil
     for _,b in pairs(self.cache) do if b then b:free() end end
     self.cache={}
@@ -466,7 +514,7 @@ end
 function Home:options()
     local function switch(k) S:saveSetting(k,not S:isTrue(k));self:refresh() end
     local function state(k) return S:isTrue(k) and "Sì" or "No" end
-    menu("Kanso UI · 0.2 Alpha 2",{
+    menu("Kanso UI · 0.2 Alpha 3",{
         {"Nome nel saluto…",function()
             local d
             d=require("ui/widget/inputdialog"):new{title="Il tuo nome",input=S:readSetting("kanso_name",""),
@@ -484,6 +532,7 @@ function Home:options()
             end})
         end},
         {"Avvio nel gestore file · "..state("kanso_auto"),function() switch("kanso_auto") end},
+        {"Home alla chiusura del libro · "..(S:isTrue("kanso_no_return") and "No" or "Sì"),function() switch("kanso_no_return") end},
         {"Solo testo · "..state("kanso_text"),function() switch("kanso_text") end},
         {"Citazioni preferite",function()
             local t={}
