@@ -265,9 +265,7 @@ return function(self,bb,x,y)
         rect(213,334,294,57);label("Apri la libreria",213,362,294,22,serif,true,W)
     end
     rect(22,446,676,1)
-    if self.series then
-        label("‹  "..self.series.title,23,471,310,22)
-    else label("I miei scaffali",23,471,314,30) end
+    label("I miei scaffali",23,471,314,30)
     if self.pages>1 then
         if self.num>1 then
             line(375,461,364,471,B);line(364,471,375,481,B)
@@ -354,7 +352,7 @@ return function(self,bb,x,y)
             local u=26+(i-1)*170
             local width=round(156*(211-extra)/211)
             image(v,u+(156-width)/2,555+extra,width,211-extra,false)
-            label(self.series and v.number and ("Vol. "..v.number) or v.title,u,786,156,17,serif,true)
+            label(v.title,u,786,156,17,serif,true)
             label(v.dir and "Cartella  ›" or v.r and pct(v.r) or "Da iniziare",u,814,156,15,"cfont",true)
         end
     end
@@ -368,5 +366,43 @@ return function(self,bb,x,y)
             for j=1,#path-2,2 do line(u+60+path[j],879+path[j+1],u+60+path[j+2],879+path[j+3],col) end
         end
         label(s,u+2,911,116,16,serif,true,col)
+    end
+    local p=self.popup
+    if p then
+        local u,v,w,h=p.x,p.y,p.w,p.h
+        rect(u+5,v+6,w,h,BB.Color8(105))
+        rect(u,v,w,h,W)
+        box(u,v,w,h)
+        label(p.group.title,u+21,v+32,w-100,25,serif)
+        local total=#p.group.volumes
+        local summary=total==1 and "1 volume" or total.." volumi"
+        if type(p.group.finished)=="number" then
+            summary=summary.."   ·   "..p.group.finished.."/"..total.." completati"
+        end
+        label(summary,u+21,v+63,w-100,16,"cfont")
+        local cx,cy=u+w-36,v+37
+        line(cx-9,cy-9,cx+9,cy+9,B)
+        line(cx+9,cy-9,cx-9,cy+9,B)
+        rect(u+21,v+79,w-42,1,BB.Color8(165))
+        for _,cell in ipairs(p.cells) do
+            local x0,y0=cell.x,cell.y
+            image(cell.book,x0,y0,cell.w,cell.h,false)
+            rect(x0,y0+cell.h-28,cell.w,28,B)
+            label(cell.title,x0+4,y0+cell.h-14,cell.w-8,16,serif,true,W)
+        end
+        local baseline=v+h-37
+        label("Pagina "..p.page.." di "..p.pages,u+148,baseline,w-296,17,"cfont",true)
+        if p.pages>1 then
+            for side=0,1 do
+                local enabled=side==0 and p.page>1 or side==1 and p.page<p.pages
+                local color=enabled and B or BB.Color8(195)
+                local left=side==0 and u+21 or u+w-143
+                box(left,baseline-22,122,44,color)
+                local center=left+61
+                local shift=side==0 and 5 or -5
+                line(center+shift,baseline-10,center-shift,baseline,color)
+                line(center-shift,baseline,center+shift,baseline+10,color)
+            end
+        end
     end
 end
