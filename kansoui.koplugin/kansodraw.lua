@@ -176,23 +176,49 @@ return function(self,bb,x,y)
     label(self.num.." / "..self.pages,362,472,130,16,"cfont",true)
     label("Vedi tutti  ›",515,471,181,19,serif,true)
     local N=#self.shelves
-    self.count=math.min(5,math.max(1,N))
-    self.start=math.max(1,math.min(self.tab-2,N-self.count+1))
-    local tw=676/self.count
-    for i=0,self.count-1 do
-        local j=self.start+i
+    local paged=N>12
+    local first=paged and floor((self.tab-1)/10)*10+1 or 1
+    local count=math.max(1,math.min(paged and 10 or 12,N-first+1))
+    local cols=count>6 and math.ceil(count/2) or count
+    local extra=count>6 and 44 or 0
+    local inset=paged and 48 or 0
+    local hits={}
+    self.shelfHits=hits
+    self.shelfBottom=550+extra
+    local function hit(left,top,width,height,index)
+        hits[#hits+1]={x=left,y=top,w=width,h=height,index=index}
+    end
+    if paged then
+        for side=0,1 do
+            local u=side==0 and 22 or 652
+            local target=side==0 and first-10 or first+10
+            if target>=1 and target<=N then
+                box(u,497,46,43+extra)
+                label(side==0 and "‹" or "›",u,518+extra/2,46,27,serif,true)
+                hit(u,495,46,55+extra,target)
+            end
+        end
+    end
+    for i=0,count-1 do
+        local row=floor(i/cols)
+        local ncol=math.min(cols,count-row*cols)
+        local tw=(676-2*inset)/ncol
+        local j=first+i
         local sel=j==self.tab
-        local u=22+i*tw
-        if sel then rect(u,497,tw,43) else box(u,497,tw,43) end
-        label(N==0 and "Libreria" or self.shelves[j].name,u+4,518,tw-8,18,serif,true,sel and W or B)
+        local u=22+inset+(i%cols)*tw
+        local v=497+row*44
+        if sel then rect(u,v,tw,43) else box(u,v,tw,43) end
+        label(N==0 and "Libreria" or self.shelves[j].name,u+4,v+21,tw-8,18,serif,true,sel and W or B)
+        if N>0 then hit(u,v-2,tw,row==0 and extra>0 and 44 or 55,j) end
     end
     for i,v in ipairs(self.visible) do
         local u=26+(i-1)*170
-        image(v,u,555,156,211,false)
+        local width=round(156*(211-extra)/211)
+        image(v,u+(156-width)/2,555+extra,width,211-extra,false)
         label(v.title,u,786,156,17,serif,true)
         label(v.dir and "Cartella  ›" or v.r and pct(v.r) or "Da iniziare",u,814,156,15,"cfont",true)
     end
-    if #self.visible==0 then label(self.ok and "Nessun libro in questa cartella" or "Cartella non accessibile",25,680,670,20,"cfont",true) end
+    if #self.visible==0 then label(self.ok and "Nessun libro in questa cartella" or "Cartella non accessibile",25,680+extra/2,670,20,"cfont",true) end
     rect(22,835,676,2);rect(22,841,676,1)
     for i,s in ipairs({"Home","Libreria","RSS","Trasferisci","Statistiche","Opzioni"}) do
         local u=(i-1)*120
