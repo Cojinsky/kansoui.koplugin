@@ -179,12 +179,117 @@ function Home:reload()
     end
     self:selectTab(self.tab)
 end
+-- Series are virtual. Never change names, paths or KOReader sidecars.
+local function volumeName(name)
+    local stem=name:gsub("%.[^%.]+$",""):gsub("_"," "):gsub("%s+"," ")
+    stem=stem:gsub("%s*%(%d%d%d%d%)%s*$",""):gsub("(%d+)%s+[Dd][Ii]%s+%d+$","%1")
+    local title,num=stem:match("^(.-)[ .%-#]+(%d+)%s*$")
+    if not title then title,num=stem:match("^(.-)%s+[Vv][Oo][Ll]%.?(%d+)$") end
+    if not title then title,num=stem:match("^(.-)%s*%[(%d+)%]$") end
+    if not title then title,num=stem:match("^(.-)%s*%((%d+)%)$") end
+    if not title then title,num=stem:match("^(.-)%s+[Vv]%.?(%d+)$") end
+    if not title then
+        local prefix,n=stem:match("^(.-)[ .%-]+(%d+)%s*%-%s*(.+)$")
+        if prefix then title,num=prefix,n end
+    end
+    if not title or #num>3 then return end
+    title=title:gsub("[ .%-]+$",""):gsub("%s+[Vv][Oo][Ll][Uu][Mm][Ee]$","")
+        :gsub("%s+[Vv][Oo][Ll]$",""):gsub("%s+[Nn]$",""):gsub("[ .%-]+$","")
+    if title~="" then return title,tonumber(num) end
+end
+
+local function volumeLess(a,b)
+    if a.number and b.number and a.number~=b.number then return a.number<b.number end
+    if (a.number==nil)~=(b.number==nil) then return a.number~=nil end
+    return a.name<b.name
+end
+
+local function groupSeries(files)
+    local groups,keys,out={},{},{}
+    for _,v in ipairs(files) do
+        if not v.dir then
+            local title,n=volumeName(v.name)
+            if title then
+                local key=title:lower()
+                local g=groups[key] or {title=title,volumes={},numbers={}}
+                groups[key],keys[v]=g,key
+                if g.numbers[n] then g.ambiguous=true end
+                g.numbers[n],v.number=true,n
+                table.insert(g.volumes,v)
+            end
+        end
+    end
+    for _,v in ipairs(files) do
+        local g=groups[keys[v]]
+        if not g or g.ambiguous or #g.volumes<2 then
+            table.insert(out,v)
+        elseif not g.added then
+            table.sort(g.volumes,volumeLess)
+            table.insert(out,{title=g.title,name=g.title,volumes=g.volumes})
+            g.added=true
+        end
+    end
+    return out
+end
+
+local function folderSeries(v)
+    if not v.dir or v.volumes then return end
+    local files,ok=D.list(lfs,v.path,false)
+    if not ok or #files==0 then return end
+    for _,file in ipairs(files) do
+        if file.dir then return end -- preserve access to nested folders
+        local _,number=volumeName(file.name)
+        file.number=number or tonumber(file.name:match("^(%d%d?%d?)%D"))
+    end
+    table.sort(files,volumeLess)
+    v.volumes=files
+end
+
+function Home:enterSeries(v)
+    self.series,self.parentItems,self.parentPage=v,self.items,self.num
+    self.items=v.volumes
+    self:page(1)
+end
+function Home:leaveSeries()
+    local n=self.parentPage
+    self.items=self.parentItems
+    self.series,self.parentItems,self.parentPage=nil,nil,nil
+    self:page(n)
+end
+
+-- Read only visible series, in short cancellable batches.
+function Home:countSeries(rev)
+    local pending={}
+    for _,v in ipairs(self.visible) do
+        if v.volumes and v.finished==nil then pending[#pending+1]=v end
+    end
+    local k,idx,done,unknown=1,1,0,false
+    local function step()
+        if self.closed or rev~=self.rev then return end
+        for _=1,8 do
+            local v=pending[k]
+            if not v then break end
+            local ok,status=pcall(BL.getBookStatus,v.volumes[idx].path)
+            if not ok or not status then unknown=true
+            elseif status=="complete" then done=done+1 end
+            idx=idx+1
+            if idx>#v.volumes then
+                v.finished=unknown and "?" or done
+                k,idx,done,unknown=k+1,1,0,false
+            end
+        end
+        if pending[k] then UI:scheduleIn(.04,step) else UI:setDirty(self,"ui") end
+    end
+    if #pending>0 then UI:scheduleIn(.03,step) end
+end
 function Home:selectTab(i)
+    self.series,self.parentItems,self.parentPage=nil,nil,nil
     self.tab=i
     local tab=self.shelves[i]
     self.folder=tab and tab.path or self.root
     if tab then S:saveSetting("kanso_shelf",tab.name) end
     self.items,self.ok=D.list(lfs,self.folder,false)
+    self.items=groupSeries(self.items)
     self:page(1)
 end
 function Home:page(n)
@@ -193,7 +298,17 @@ function Home:page(n)
     self.visible={}
     for j=1,4 do
         local v=self.items[(self.num-1)*4+j]
-        if v then self:loadBook(v);self.visible[j]=v end
+        if v then
+            folderSeries(v)
+            if v.volumes then
+                v.title=v.name
+                v.cover=v.volumes[1]
+                v.cover.title=v.title
+            else
+                self:loadBook(v)
+            end
+            self.visible[j]=v
+        end
     end
     self:refresh()
 end
@@ -210,7 +325,8 @@ function Home:queue()
         if self.cache[v.path]==nil then todo[#todo+1]=v.path end
     end
     add(self.hero)
-    for _,v in ipairs(self.visible) do add(v) end
+    for _,v in ipairs(self.visible) do add(v.cover or v) end
+    self:countSeries(rev)
     for path,b in pairs(self.cache) do
         if not keep[path] then if b then b:free() end; self.cache[path]=nil end
     end
@@ -251,6 +367,7 @@ function Home:browse(path)
 end
 function Home:open(v,info)
     if not v then self:browse(self.root);return end
+    if v.volumes then self:enterSeries(v);return end
     if v.dir then self:browse(v.path);return end
     if not exists(v.path,"file") then self:reload();return end
     if info then
@@ -334,7 +451,12 @@ function Home:touch(g,hold)
         UI:setDirty(self,"ui")
     elseif y<145 then self:onBack()
     elseif y<445 then self:open(self.hero,hold or (x>=590 and y>340))
-    elseif y<495 then self:browse(self.folder)
+    elseif y<495 then
+        if x>=340 and x<510 then
+            if x<395 and self.num>1 then self:onPrev()
+            elseif x>=455 and self.num<self.pages then self:onNext() end
+        elseif self.series and x<340 then self:leaveSeries()
+        else self:browse(self.series and self.series.path or self.folder) end
     elseif self.shelfHits and y<self.shelfBottom then
         for _,r in ipairs(self.shelfHits) do
             if x>=r.x and x<r.x+r.w and y>=r.y and y<r.y+r.h then
@@ -362,7 +484,10 @@ end
 function Home:onKansotap(_,g) safe(function() self:touch(g,false) end);return true end
 function Home:onKansohold(_,g) safe(function() self:touch(g,true) end);return true end
 function Home:onKansoswipe(_,g)
-    if g.direction=="south" then return self:onBack() end
+    if g.direction=="south" then
+        if self.series then self:leaveSeries();return true end
+        return self:onBack()
+    end
     if g.direction=="west" or g.direction=="east" then
         local d=g.direction=="west" and 1 or -1
         if g.pos.y*930/self.dimen.h<(self.shelfBottom or 550) and #self.shelves>0 then self:selectTab((self.tab-1+d)%#self.shelves+1)
