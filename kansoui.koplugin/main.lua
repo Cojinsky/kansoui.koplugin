@@ -245,16 +245,56 @@ local function folderSeries(v)
     v.volumes=files
 end
 
+-- Keep the shelf and its page intact behind a modal layer.
 function Home:enterSeries(v)
-    self.series,self.parentItems,self.parentPage=v,self.items,self.num
-    self.items=v.volumes
-    self:page(1)
+    local total=#v.volumes
+    if total==0 then return end
+    local rows=math.min(3,math.ceil(total/3))
+    local height=90+rows*218+70
+    self.popup={group=v,page=0,pages=math.ceil(total/9),
+        x=108,y=(930-height)/2,w=504,h=height}
+    self:seriesPage(1)
 end
+
+function Home:seriesPage(n)
+    local p=self.popup
+    if not p or n==p.page or n<1 or n>p.pages then return end
+    p.page,p.cells=n,{}
+    for i=0,8 do
+        local index=(n-1)*9+i+1
+        local src=p.group.volumes[index]
+        if not src then break end
+        local book={name=src.name,path=src.path}
+        self:loadBook(book)
+        local title=src.number and ("Vol. "..src.number) or book.title:gsub("_"," ")
+        p.cells[i+1]={x=p.x+21+158*(i%3),y=p.y+90+218*math.floor(i/3),
+            w=146,h=201,book=book,title=title}
+    end
+    self:refresh()
+end
+
 function Home:leaveSeries()
-    local n=self.parentPage
-    self.items=self.parentItems
-    self.series,self.parentItems,self.parentPage=nil,nil,nil
-    self:page(n)
+    self.popup=nil
+    self:refresh()
+end
+
+function Home:seriesTouch(x,y,hold)
+    local p=self.popup
+    local dx,dy=x-p.x,y-p.y
+    if dx<0 or dx>=p.w or dy<0 or dy>=p.h or (dx>=p.w-74 and dy<80) then
+        self:leaveSeries()
+    elseif dy>=p.h-70 then
+        if dx<155 then self:seriesPage(p.page-1)
+        elseif dx>p.w-155 then self:seriesPage(p.page+1) end
+    else
+        for _,cell in ipairs(p.cells) do
+            if x>=cell.x and x<cell.x+cell.w and y>=cell.y and y<cell.y+cell.h then
+                if not hold then self.popup=nil end
+                self:open(cell.book,hold)
+                return
+            end
+        end
+    end
 end
 
 -- Read only visible series, in short cancellable batches.
@@ -283,7 +323,7 @@ function Home:countSeries(rev)
     if #pending>0 then UI:scheduleIn(.03,step) end
 end
 function Home:selectTab(i)
-    self.series,self.parentItems,self.parentPage=nil,nil,nil
+    self.popup=nil
     self.tab=i
     local tab=self.shelves[i]
     self.folder=tab and tab.path or self.root
@@ -320,9 +360,12 @@ function Home:queue()
     local rev=self.rev
     local todo,keep={},{}
     local function add(v)
-        if not v or v.dir then return end
+        if not v or v.dir or keep[v.path] then return end
         keep[v.path]=true
         if self.cache[v.path]==nil then todo[#todo+1]=v.path end
+    end
+    if self.popup then
+        for _,cell in ipairs(self.popup.cells) do add(cell.book) end
     end
     add(self.hero)
     for _,v in ipairs(self.visible) do add(v.cover or v) end
@@ -356,11 +399,19 @@ function Home:onCloseWidget()
     self.cache={}
     UI:setDirty(nil,"full")
 end
-function Home:onBack() UI:close(self);return true end
+function Home:onBack()
+    if self.popup then self:leaveSeries() else UI:close(self) end
+    return true
+end
 function Home:onHome() return self:onBack() end
-function Home:onSetDimensions() if not self.closed then self:onBack() end end
-function Home:onNext() self:page(self.num+1);return true end
-function Home:onPrev() self:page(self.num-1);return true end
+function Home:onSetDimensions() if not self.closed then UI:close(self) end end
+function Home:turn(delta)
+    if self.popup then self:seriesPage(self.popup.page+delta)
+    else self:page(self.num+delta) end
+    return true
+end
+function Home:onNext() return self:turn(1) end
+function Home:onPrev() return self:turn(-1) end
 function Home:browse(path)
     self:onBack()
     if exists(path,"directory") then self.fm.file_chooser:changeToPath(path) end
@@ -442,6 +493,7 @@ function Home:options()
 end
 function Home:touch(g,hold)
     local x,y=g.pos.x*720/self.dimen.w,g.pos.y*930/self.dimen.h
+    if self.popup then return self:seriesTouch(x,y,hold) end
     if y<125 and x>470 then
         if hold then note(self.quote)
         elseif x>=650 then
@@ -455,8 +507,7 @@ function Home:touch(g,hold)
         if x>=340 and x<510 then
             if x<395 and self.num>1 then self:onPrev()
             elseif x>=455 and self.num<self.pages then self:onNext() end
-        elseif self.series and x<340 then self:leaveSeries()
-        else self:browse(self.series and self.series.path or self.folder) end
+        else self:browse(self.folder) end
     elseif self.shelfHits and y<self.shelfBottom then
         for _,r in ipairs(self.shelfHits) do
             if x>=r.x and x<r.x+r.w and y>=r.y and y<r.y+r.h then
@@ -485,11 +536,11 @@ function Home:onKansotap(_,g) safe(function() self:touch(g,false) end);return tr
 function Home:onKansohold(_,g) safe(function() self:touch(g,true) end);return true end
 function Home:onKansoswipe(_,g)
     if g.direction=="south" then
-        if self.series then self:leaveSeries();return true end
         return self:onBack()
     end
     if g.direction=="west" or g.direction=="east" then
         local d=g.direction=="west" and 1 or -1
+        if self.popup then return self:turn(d) end
         if g.pos.y*930/self.dimen.h<(self.shelfBottom or 550) and #self.shelves>0 then self:selectTab((self.tab-1+d)%#self.shelves+1)
         else self:page(self.num+d) end
     end
@@ -499,7 +550,7 @@ function Home:paintTo(bb,x,y)
     local ok,err=pcall(draw,self,bb,x,y)
     if not ok and not self.failed then
         self.failed=true;log.err("Kanso draw",err)
-        UI:nextTick(function() if not self.closed then self:onBack();note("Errore di disegno di Kanso. Controlla crash.log.") end end)
+        UI:nextTick(function() if not self.closed then UI:close(self);note("Errore di disegno di Kanso. Controlla crash.log.") end end)
     end
 end
 return K
