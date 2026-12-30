@@ -12,6 +12,7 @@ function ui:setDirty(w,kind,d)self.region=d end
 function ui:unschedule(f)self.tasks[f]=nil end
 function ui:scheduleIn(n,f)self.tasks[f]=n end
 package.loaded["ui/uimanager"]=ui
+package.loaded["ui/event"]={new=function(_,name,...) return {name=name,args={...}} end}
 package.loaded.device={screen={getWidth=function()return 1264 end,getHeight=function()return 1680 end}}
 package.loaded.logger={warn=function(_,e)error(e)end}
 package.loaded["ui/widget/booklist"]={hasBookBeenOpened=function()return false end,getBookStatus=function()return "complete" end}
@@ -19,7 +20,7 @@ package.loaded.kansodraw=function()end
 local files={["/Libri"]={"Manga","Fumetti"},["/Libri/Manga"]={}}
 for i=10,1,-1 do table.insert(files["/Libri/Manga"],"Serie_"..i.."_Bao_2026.cbz") end
 package.loaded["libs/libkoreader-lfs"]={attributes=function(path)return files[path] and "directory" or "file" end,dir=function(path)local i=0;return function()i=i+1;return files[path][i] end end}
-G_reader_settings={kanso_text=true,kanso_root="/Libri",readSetting=function(s,k,d)return s[k] or d end,saveSetting=function(s,k,v)s[k]=v end,isTrue=function(s,k)return s[k]==true end}
+G_reader_settings={kanso_text=true,kanso_own_clock=true,kanso_root="/Libri",readSetting=function(s,k,d)return s[k] or d end,saveSetting=function(s,k,v)s[k]=v end,isTrue=function(s,k)return s[k]==true end}
 local K=dofile("kansoui.koplugin/main.lua")
 local fm={bookinfoit={getCached=function(_,p)if p=="test" then return {author="Test",author_source="verified",display_title="Scheda",comic_identity_url="verified"} end end}}
 K.ui=fm;K.path="kansoui.koplugin";fm.kansoui=K
@@ -29,7 +30,7 @@ local w=assert(K.home)
 assert(w.visible[1].volumes[1].number==1)
 w:enterSeries(w.visible[1]);assert(#w.popup.cells==9);w:onNext();assert(#w.popup.cells==1);w:onBack();assert(not w.popup)
 local v={name="test.cbz",path="test"};w:loadBook(v);assert(v.title=="Scheda" and v.author=="Test")
-local tick=w.clockTick;assert(ui.tasks[tick]<=60);tick();assert(ui.region.h<120)
+local tick=w.clockTick;assert(ui.tasks[tick]<=60);tick();assert(w.repaintTask);w.repaintTask();assert(ui.region.h<120)
 w:onSuspend();assert(not ui.tasks[tick] and w.sleeping)
 w:onResume();tick=w.clockTick;assert(ui.tasks[tick] and not w.sleeping)
 w:onCloseWidget();assert(not ui.tasks[tick] and not K.home)

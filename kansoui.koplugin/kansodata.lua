@@ -39,23 +39,38 @@ function D.read(s)
     end
     return r,a,b,m
 end
-function D.snapshot(ui)
-    local t={p=ui:getCurrentPage(),n=ui.document:getPageCount()}
-    local pm=ui.pagemap
-    if pm and pm.has_pagemap_document_provided and not pm.chars_per_synthetic_page
-        and ui.document:getSyntheticPageMapCharsPerPage()==0 then
-        local cur=pm:getCurrentPageLabel(true)
-        local last=pm:getLastPageLabel(true)
-        t.q,t.m=D.valid(cur),D.valid(last)
-    elseif pm and pm.has_pagemap and pm.use_page_labels and ui.doc_settings:readSetting("yanllsama_sync_enabled")~=false then
-        local total=D.valid(ui.doc_settings:readSetting("yanllsama_physical_pages"))
-        if total then
-            local cur,idx=pm:getCurrentPageLabel(true)
-            local number=D.valid(cur) or D.valid(idx)
-            if number then t.q,t.m,t.approx=math.min(total,number),total,true end
+-- Read live position without editing or approximating KOReader's own fields.
+function D.live(ui)
+    local t={}
+    local ok,p=pcall(function() return ui:getCurrentPage() end)
+    if ok then t.p=D.valid(p) end
+    local ready,n=pcall(function() return ui.document:getPageCount() end)
+    if ready then t.n=D.valid(n) end
+    if t.p and t.n and t.p>t.n then t.p=nil end
+    -- Physical page API varies by reader and optional Page Sync version.
+    -- Failure here must not lose the native digital position.
+    pcall(function()
+        local pm=ui.pagemap
+        if pm and pm.has_pagemap_document_provided and not pm.chars_per_synthetic_page
+            and ui.document.getSyntheticPageMapCharsPerPage and ui.document:getSyntheticPageMapCharsPerPage()==0 then
+            local cur=pm:getCurrentPageLabel(true)
+            local last=pm:getLastPageLabel(true)
+            t.q,t.m=D.valid(cur),D.valid(last)
+        elseif pm and pm.has_pagemap and pm.use_page_labels and ui.doc_settings:readSetting("yanllsama_sync_enabled")~=false then
+            local total=D.valid(ui.doc_settings:readSetting("yanllsama_physical_pages"))
+            if total then
+                local cur,idx=pm:getCurrentPageLabel(true)
+                local number=D.valid(cur) or D.valid(idx)
+                if number then t.q,t.m,t.approx=math.min(total,number),total,true end
+            end
         end
-    end
-    ui.doc_settings:saveSetting("kanso_position_v1",t)
+    end)
+    if t.q and t.m and t.q>t.m then t.q,t.m=nil,nil end
+    return t
+end
+function D.snapshot(ui)
+    local t=D.live(ui)
+    if t.p and t.n then ui.doc_settings:saveSetting("kanso_position_v1",t) end
 end
 function D.list(lfs,root,folders)
     local out={}

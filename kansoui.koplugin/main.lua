@@ -6,6 +6,7 @@ local Input=require("ui/widget/container/inputcontainer")
 local Widget=require("ui/widget/container/widgetcontainer")
 local Geom=require("ui/geometry")
 local Range=require("ui/gesturerange")
+local Event=require("ui/event")
 local Info=require("ui/widget/infomessage")
 local Dialog=require("ui/widget/buttondialog")
 local BL=require("ui/widget/booklist")
@@ -33,20 +34,31 @@ end
 local function exists(f,mode) return f and lfs.attributes(f,"mode")==mode end
 function K:onDispatcherRegisterActions()
     require("dispatcher"):registerAction("kansoui_home",{category="none",event="KansoHome",title="Kanso UI · Home",filemanager=true})
+    require("dispatcher"):registerAction("kansoui_reading",{category="none",event="KansoReading",title="Kanso UI · Lettura",reader=true})
+end
+-- Wait for FileManager to be shown; never instantiate it during CloseDocument.
+-- On a genuine quit or a document switch the token expires harmlessly.
+local function finishReturn(token)
+    if D.returnHome~=token then return end
+    D.returnHome=nil
+    local fm=require("apps/filemanager/filemanager").instance
+    if fm and fm.kansoui and UI:getTopmostVisibleWidget()==fm then fm.kansoui:onKansoHome() end
 end
 function K:init()
+    self.ui.menu:registerToMainMenu(self)
     if self.ui.document then
-        self.ui.menu:registerToMainMenu(self)
+        if self.ui.registerPostReaderReadyCallback then
+            self.ui:registerPostReaderReadyCallback(function() self:registerReadingZones() end)
+        end
         return
     end
     self:onDispatcherRegisterActions()
-    self.ui.menu:registerToMainMenu(self)
     local returning=D.returnHome
-    D.returnHome=nil
     if returning or S:isTrue("kanso_auto") then
         self.ui:registerPostInitCallback(function()
             UI:nextTick(function()
-                if require("apps/filemanager/filemanager").instance==self.ui and UI:getTopmostVisibleWidget()==self.ui then self:onKansoHome() end
+                if returning then finishReturn(returning)
+                elseif require("apps/filemanager/filemanager").instance==self.ui and UI:getTopmostVisibleWidget()==self.ui then self:onKansoHome() end
             end)
         end)
     end
@@ -59,27 +71,104 @@ function K:onSaveSettings()
 end
 function K:onCloseDocument()
     self:onSaveSettings()
-    if not self.ui.document or S:isTrue("kanso_no_return") then return end
-    D.returnHome=true
-    UI:nextTick(function()
-        if not D.returnHome then return end
-        D.returnHome=nil
-        local fm=require("apps/filemanager/filemanager").instance
-        if fm and fm.kansoui and UI:getTopmostVisibleWidget()==fm then fm.kansoui:onKansoHome() end
+    if self.panel then UI:close(self.panel,"ui",self.panel.region) end
+    if not self.ui.document then return end
+    local token=D.returnHome
+    if not token then
+        if self.ui.tearing_down or S:isTrue("kanso_no_return") then return end
+        token={}
+        D.returnHome=token
+    end
+    UI:nextTick(function() finishReturn(token) end)
+end
+function K:returnFromReader()
+    local reader=self.ui
+    if not reader.document or self.returning then return end
+    if not reader.onHome or not reader.saveSettings then
+        note("Usa il comando Home nativo di KOReader.");return
+    end
+    self.returning=true
+    local ok,err=pcall(function()
+        -- ReaderUI:onClose alone exits KOReader. The native onHome path
+        -- closes the book and recreates FileManager, retaining progress.
+        self:onSaveSettings()
+        reader:saveSettings()
+        local token={}
+        D.returnHome=token
+        reader:onHome()
+        UI:nextTick(function() finishReturn(token) end)
+    end)
+    if not ok then
+        D.returnHome=nil;self.returning=false
+        log.warn("Kanso return Home",err)
+        note("Ritorno non riuscito. Usa Home nel menu nativo di KOReader.")
+    end
+end
+function K:registerReadingZones()
+    if not self.ui.document or not self.ui.registerTouchZones then return end
+    -- Only a DOWN gesture starting in the central top edge. Never register
+    -- taps, holds, double taps, swipes elsewhere, or page keys.
+    local area={ratio_x=.12,ratio_y=0,ratio_w=.76,ratio_h=.105}
+    local function handler(g)
+        if S:isTrue("kanso_no_reader_swipe") or not g or g.direction~="south" or self.panel then return false end
+        if UI:getTopmostVisibleWidget()~=(self.ui.dialog or self.ui) then return false end
+        self.ui:handleEvent(Event:new("HandledAsSwipe"))
+        self:onKansoReading()
+        return true
+    end
+    self.ui:registerTouchZones({
+        {id="kansoui_reader_swipe",ges="swipe",screen_zone=area,
+            overrides={"readermenu_swipe","readermenu_ext_swipe","rolling_swipe","paging_swipe"},handler=handler},
+        {id="kansoui_reader_pan",ges="pan",screen_zone=area,
+            overrides={"readermenu_pan","readermenu_ext_pan","rolling_pan","paging_pan"},handler=handler},
+    })
+end
+function K:onReaderReady()
+    -- Compatibility for builds without the post-reader callback.
+    if not self.ui.registerPostReaderReadyCallback then
+        UI:nextTick(function() if self.ui.document then self:registerReadingZones() end end)
+    end
+end
+function K:onKansoReading()
+    if not self.ui.document or self.panel then return true end
+    safe(function()
+        local p=require("kansopanel"):new{owner=self}
+        self.panel=p
+        UI:show(p,"ui",p.region)
+    end)
+    return true
+end
+function K:panelAction(action)
+    if not self.ui.document then return end
+    safe(function()
+        if action=="Home" then self:returnFromReader()
+        elseif action=="NativeMenu" then self.ui.menu:onShowMenu()
+        elseif action=="NativeConfig" then self.ui:handleEvent(Event:new("ShowConfigMenu"))
+        elseif action=="BookInfo" then
+            local file=self.ui.document.file
+            if self.ui.bookinfoit and self.ui.bookinfoit.open then self.ui.bookinfoit:open(file,self.ui.doc_props)
+            else self.ui:handleEvent(Event:new("ShowBookInfo")) end
+        elseif action=="Refresh" then UI:setDirty(nil,"full")
+        else self.ui:handleEvent(Event:new(action)) end
     end)
 end
 function K:addToMainMenu(items)
     if self.ui.document then
         items.kansoui={text="Kanso UI · Lettura",sorting_hint="tools",callback=function()
-            menu("Kanso · Lettura",{
-                {"Continua a leggere",function() end},
-                {"Torna alla Home Kanso",function()
-                    if self.ui.onClose then self.ui:onClose() else note("Chiudi il documento dal menu KOReader.") end
-                end},
-                {"Profilo fumetti: istruzioni",function()
-                    note("Menu inferiore: Adatta → intero; Ritaglio pagina → nessuno; Modalità di visualizzazione → pagina. Le impostazioni del documento non vengono modificate automaticamente.")
-                end}})
+            self.ui.menu:onTapCloseMenu()
+            UI:nextTick(function() if self.ui.document then self:onKansoReading() end end)
         end}
+        items.kansoui_reading_options={text="Kanso UI · Impostazioni",sorting_hint="tools",sub_item_table={
+            {text="Torna alla Home Kanso",callback=function()
+                self.ui.menu:onTapCloseMenu()
+                UI:nextTick(function() self:returnFromReader() end)
+            end},
+            {text="Swipe dal bordo superiore",checked_func=function() return not S:isTrue("kanso_no_reader_swipe") end,
+                callback=function() S:saveSetting("kanso_no_reader_swipe",not S:isTrue("kanso_no_reader_swipe")) end},
+            {text="Profilo fumetti: istruzioni",callback=function()
+                note("Menu inferiore: Adatta → intero; Ritaglio pagina → nessuno; Modalità di visualizzazione → pagina. Le impostazioni del documento non vengono modificate automaticamente.")
+            end},
+        }}
         return
     end
     items.kansoui={text="Kanso UI · Home",sorting_hint="tools",callback=function()
@@ -107,6 +196,7 @@ function Home:init()
     self.cache={}
     self.coverAge={}
     self.coverClock=0
+    self.missingCovers={}
     self.quotes={}
     local f=io.open(self.owner.path.."/citazioni.txt","r")
     if f then
@@ -165,21 +255,20 @@ function Home:updateWifi()
     end)
 end
 function Home:startClock()
-    if self.clockTick then UI:unschedule(self.clockTick) end
+    if self.clockTick then UI:unschedule(self.clockTick);self.clockTick=nil end
+    if not S:isTrue("kanso_own_clock") then return end
     self.clockTick=function()
         if self.closed or self.sleeping then return end
-        if UI:getTopmostVisibleWidget()==self then
-            local d=self.dimen
-            UI:setDirty(self,"ui",Geom:new{x=0,y=0,w=d.w,h=math.ceil(d.h*0.065)})
-        end
+        if UI:getTopmostVisibleWidget()==self then self:invalidate("header") end
         UI:scheduleIn(60-tonumber(os.date("%S")),self.clockTick)
     end
     UI:scheduleIn(60-tonumber(os.date("%S")),self.clockTick)
 end
 function Home:onSuspend()
     self.sleeping=true
+    self.rev=(self.rev or 0)+1
+    self:cancelRefresh()
     if self.clockTick then UI:unschedule(self.clockTick) end
-    if not self.closed and UI:getTopmostVisibleWidget()==self then UI:setDirty(self,"ui") end
 end
 function Home:onResume()
     if not self.closed then
@@ -187,6 +276,12 @@ function Home:onResume()
         self:startClock()
         self:updateWifi()
         UI:setDirty(self,"ui")
+        self:queue()
+    end
+end
+function Home:dropHero()
+    if self.hero and self.hero.kansoBook then
+        self.hero.kansoBook.buffer:free();self.hero.kansoBook=nil
     end
 end
 local function sortShelves(shelves,path)
@@ -235,6 +330,7 @@ function Home:reload()
     local wanted=S:readSetting("kanso_shelf","Manga")
     self.tab=1
     for i,v in ipairs(self.shelves) do if v.name==wanted then self.tab=i end end
+    self:dropHero()
     self.hero=nil
     local last=S:readSetting("lastfile")
     if exists(last,"file") then
@@ -249,6 +345,7 @@ function Home:reload()
         end
     end
     self:selectTab(self.tab)
+    if self.owner.home==self then UI:setDirty(self,"ui") end
 end
 -- Series are virtual. Never change names, paths or KOReader sidecars.
 local function volumeName(name)
@@ -342,12 +439,12 @@ function Home:seriesPage(n)
         p.cells[i+1]={x=p.x+21+158*(i%3),y=p.y+90+218*math.floor(i/3),
             w=146,h=201,book=book,title=title}
     end
-    self:refresh()
+    self:refresh("popup")
 end
 
 function Home:leaveSeries()
     self.popup=nil
-    self:refresh()
+    self:refresh("popup")
 end
 
 function Home:seriesTouch(x,y,hold)
@@ -377,7 +474,7 @@ function Home:countSeries(rev)
     end
     local k,idx,done,unknown=1,1,0,false
     local function step()
-        if self.closed or rev~=self.rev then return end
+        if self.closed or self.sleeping or rev~=self.rev then return end
         for _=1,8 do
             local v=pending[k]
             if not v then break end
@@ -390,7 +487,7 @@ function Home:countSeries(rev)
                 k,idx,done,unknown=k+1,1,0,false
             end
         end
-        if pending[k] then UI:scheduleIn(.04,step) else UI:setDirty(self,"ui") end
+        if pending[k] then UI:scheduleIn(.04,step) else self:invalidate(self.popup and "popup" or "shelf") end
     end
     if #pending>0 then UI:scheduleIn(.03,step) end
 end
@@ -422,27 +519,98 @@ function Home:page(n)
             self.visible[j]=v
         end
     end
-    self:refresh()
+    self:refresh("shelf")
 end
-function Home:refresh()
-    if self.owner.home==self then UI:setDirty(self,"ui");self:queue() end
+function Home:region(part)
+    local d=self.dimen
+    local function y(v) return math.floor(v*d.h/930) end
+    if part=="header" then return Geom:new{x=0,y=0,w=d.w,h=y(44)} end
+    if part=="hero" then return Geom:new{x=0,y=y(145),w=d.w,h=y(446)-y(145)} end
+    if part=="shelf" then return Geom:new{x=0,y=y(445),w=d.w,h=y(852)-y(445)} end
+    if part=="popup" then return Geom:new{x=0,y=y(48),w=d.w,h=y(890)-y(48)} end
+    return nil
+end
+function Home:cancelRefresh()
+    if self.repaintTask then UI:unschedule(self.repaintTask);self.repaintTask=nil end
+    self.repaintPart=nil
+end
+function Home:invalidate(part)
+    if self.closed or self.sleeping then return end
+    if self.repaintPart and self.repaintPart~=part then self.repaintPart="all"
+    else self.repaintPart=part or "all" end
+    if self.repaintTask then return end
+    self.repaintTask=function()
+        local dirty=self.repaintPart
+        self.repaintTask,self.repaintPart=nil,nil
+        if not self.closed and not self.sleeping and UI:getTopmostVisibleWidget()==self then
+            UI:setDirty(self,"ui",self:region(dirty))
+        end
+    end
+    UI:scheduleIn(.18,self.repaintTask)
+end
+function Home:refresh(part)
+    if self.owner.home==self then
+        self:cancelRefresh()
+        UI:setDirty(self,"ui",self:region(part));self:queue()
+    end
+end
+function Home:diskCache()
+    if self.disk==nil then
+        local ok,c=pcall(function() return require("kansocovers").shared() end)
+        self.disk=ok and c or false
+    end
+    return self.disk
+end
+function Home:freeCovers()
+    self:dropHero()
+    for _,b in pairs(self.cache) do if b then b:free() end end
+    self.cache={};self.coverAge={};self.missingCovers={}
 end
 function Home:queue()
     self.rev=(self.rev or 0)+1
     local rev=self.rev
-    local todo,keep={},{}
-    local function add(v)
-        if not v or v.dir or keep[v.path] then return end
-        keep[v.path]=true
-        if self.cache[v.path]==nil then todo[#todo+1]=v.path end
+    local todo,keep,seen={}, {}, {}
+    local function add(v,part,visible)
+        if not v or v.dir or not v.path then return end
+        local path=v.path
+        if visible then keep[path]=true end
+        if seen[path] then return end
+        seen[path]=true
+        if self.cache[path]==nil and not self.missingCovers[path] then
+            todo[#todo+1]={path=path,part=part,visible=visible}
+        end
     end
     if self.popup then
-        for _,cell in ipairs(self.popup.cells) do add(cell.book) end
+        for _,cell in ipairs(self.popup.cells) do add(cell.book,"popup",true) end
     end
-    add(self.hero)
-    for _,v in ipairs(self.visible) do add(v.cover or v) end
+    add(self.hero,"hero",true)
+    for _,v in ipairs(self.visible) do add(v.cover or v,"shelf",true) end
     self:countSeries(rev)
-    -- Retain a bounded working set across tabs; never evict visible covers.
+    if S:isTrue("kanso_text") then return end
+    -- Visible items first, then a small amount of next-page work. Preloading
+    -- never requests an E-Ink refresh and never scans the entire library.
+    if self.popup then
+        local p=self.popup
+        for _,n in ipairs({p.page+1,p.page-1}) do
+            if n>=1 and n<=p.pages then
+                for i=(n-1)*9+1,math.min(n*9,#p.group.volumes) do add(p.group.volumes[i],nil,false) end
+            end
+        end
+    else
+        for _,n in ipairs({self.num+1,self.num-1}) do
+            if n>=1 and n<=self.pages then
+                for i=(n-1)*4+1,math.min(n*4,#self.items) do
+                    local v=self.items[i]
+                    if v.dir and not v.volumes and not seen[v.path] then
+                        seen[v.path]=true
+                        todo[#todo+1]={folder=v,visible=false}
+                    else
+                        add(v.cover or (v.volumes and v.volumes[1]) or v,nil,false)
+                    end
+                end
+            end
+        end
+    end
     self.coverAge=self.coverAge or {}
     self.coverClock=(self.coverClock or 0)+1
     for path in pairs(keep) do self.coverAge[path]=self.coverClock end
@@ -461,34 +629,63 @@ function Home:queue()
         end
     end
     while trim() do end
-    if S:isTrue("kanso_text") then return end
-    local function batch()
-        if self.closed or rev~=self.rev then return end
-        local path=table.remove(todo,1)
-        if not path then return end
-        if self.cache[path]==nil then
-            local ok,b=pcall(function()
-                local img=self.fm.bookinfo:getCoverImage(nil,path)
-                if img then
-                    local w=math.floor(self.dimen.w*(self.hero and path==self.hero.path and 0.26 or 0.225))
-                    return require("ui/renderimage"):scaleBlitBuffer(img,w,math.floor(w*1.35),true)
-                end
-            end)
-            self.cache[path]=ok and b or nil
-            while trim() do end
+    local disk=self:diskCache()
+    local w=math.floor(self.dimen.w*.26)
+    local h=math.floor(w*1.35)
+    local function extract(path)
+        if disk then
+            local ok,b=pcall(disk.load,disk,path,w,h)
+            if ok and b then return b end
         end
-        UI:setDirty(self,"ui")
-        if #todo>0 then UI:scheduleIn(0.06,batch) end
+        local img=self.fm.bookinfo:getCoverImage(nil,path)
+        if not img then return end
+        local scaled=require("ui/renderimage"):scaleBlitBuffer(img,w,h,true)
+        local BB=require("ffi/blitbuffer")
+        local out=BB.new(w,h,BB.TYPE_BB8)
+        out:blitFrom(scaled,0,0,0,w,h)
+        scaled:free()
+        if disk then pcall(disk.store,disk,path,out) end
+        return out
     end
-    if #todo>0 then UI:scheduleIn(0.03,batch) end
+    local function batch()
+        if self.closed or self.sleeping or rev~=self.rev then return end
+        if UI:getTopmostVisibleWidget()~=self then
+            UI:scheduleIn(.5,batch);return
+        end
+        local job=table.remove(todo,1)
+        if not job then return end
+        if job.folder then
+            local v=job.folder
+            folderSeries(v)
+            if v.volumes then
+                local first=v.volumes[1]
+                if first then add(first,nil,false) end
+            end
+            if #todo>0 then UI:scheduleIn(.18,batch) end
+            return
+        end
+        local path=job.path
+        if self.cache[path]==nil then
+            local ok,b=pcall(extract,path)
+            if ok and b then
+                self.cache[path]=b
+                self.coverAge[path]=self.coverClock
+                while trim() do end
+                if job.visible then self:invalidate(job.part) end
+            elseif ok then self.missingCovers[path]=true end
+        end
+        if #todo>0 then UI:scheduleIn(job.visible and .055 or .18,batch) end
+    end
+    if #todo>0 then UI:scheduleIn(.04,batch) end
 end
 function Home:onCloseWidget()
     self.closed=true
+    self.rev=(self.rev or 0)+1
+    self:cancelRefresh()
     if self.clockTick then UI:unschedule(self.clockTick);self.clockTick=nil end
-    self.owner.home=nil
-    for _,b in pairs(self.cache) do if b then b:free() end end
-    self.cache={}
-    UI:setDirty(nil,"full")
+    if self.owner.home==self then self.owner.home=nil end
+    self:freeCovers()
+    -- No unconditional full-screen flash; KOReader handles the next widget.
 end
 function Home:onBack()
     if self.popup then self:leaveSeries() else UI:close(self) end
@@ -550,7 +747,7 @@ end
 function Home:options()
     local function switch(k) S:saveSetting(k,not S:isTrue(k));self:refresh() end
     local function state(k) return S:isTrue(k) and "Sì" or "No" end
-    menu("Kanso UI · 0.2 Alpha 4",{
+    menu("Kanso UI · 0.2 Alpha 5",{
         {"Nome nel saluto…",function()
             local d
             d=require("ui/widget/inputdialog"):new{title="Il tuo nome",input=S:readSetting("kanso_name",""),
@@ -569,7 +766,11 @@ function Home:options()
         end},
         {"Avvio nel gestore file · "..state("kanso_auto"),function() switch("kanso_auto") end},
         {"Home alla chiusura del libro · "..(S:isTrue("kanso_no_return") and "No" or "Sì"),function() switch("kanso_no_return") end},
-        {"Solo testo · "..state("kanso_text"),function() switch("kanso_text") end},
+        {"Solo testo · "..state("kanso_text"),function() self:freeCovers();switch("kanso_text") end},
+        {"Orologio Kanso (solo senza orologio esterno) · "..state("kanso_own_clock"),function()
+            switch("kanso_own_clock");self:startClock()
+        end},
+        {"Swipe lettura Kanso · "..(S:isTrue("kanso_no_reader_swipe") and "No" or "Sì"),function() switch("kanso_no_reader_swipe") end},
         {"Citazioni preferite",function()
             local t={}
             for q in pairs(S:readSetting("kanso_stars",{})) do t[#t+1]=q end
@@ -577,8 +778,12 @@ function Home:options()
         end},
         {"Ordina scaffali…",function() self:sortShelves() end},
         {"Aggiorna scaffali",function()
-            for _,b in pairs(self.cache) do if b then b:free() end end
-            self.cache={};self.coverAge={};self:reload()
+            self:freeCovers();self:reload()
+        end},
+        {"Svuota solo cache copertine Kanso",function()
+            local disk=self:diskCache()
+            if disk then disk:clear() end
+            self:freeCovers();self:reload()
         end},
         {"Torna a KOReader",function() self:onBack() end},
         {"Chiudi",function() end}})
@@ -592,7 +797,7 @@ function Home:touch(g,hold)
             local t=S:readSetting("kanso_stars",{})
             t[self.quote]=not t[self.quote] or nil;S:saveSetting("kanso_stars",t)
         else self:quoteNext() end
-        UI:setDirty(self,"ui")
+        UI:setDirty(self,"ui",Geom:new{x=0,y=0,w=self.dimen.w,h=math.ceil(self.dimen.h*145/930)})
     elseif y<145 then self:onBack()
     elseif y<445 then self:open(self.hero,hold or (x>=590 and y>340))
     elseif y<495 then

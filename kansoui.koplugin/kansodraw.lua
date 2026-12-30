@@ -216,7 +216,10 @@ return function(self,bb,x,y)
     local days={"Dom","Lun","Mar","Mer","Gio","Ven","Sab"}
     local months={"gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","dic"}
     -- Reserve the corners for the Kindle sleep overlay.
-    label((self.sleeping and "" or os.date("%H:%M")).."    "..days[now.wday].." "..now.day.." "..months[now.month],94,21,254,19)
+    -- Default to date only: a device/patch clock in the reserved corner
+    -- must not be duplicated. A standalone Kanso clock is an explicit option.
+    local time=G_reader_settings:isTrue("kanso_own_clock") and not self.sleeping and os.date("%H:%M").."    " or ""
+    label(time..days[now.wday].." "..now.day.." "..months[now.month],94,21,254,19)
     local function limit(n) return math.max(0,math.min(100,round(n))) end
     local ok,light=pcall(function()
         local pd=Device:getPowerDevice()
