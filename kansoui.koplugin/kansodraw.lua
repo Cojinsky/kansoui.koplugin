@@ -9,6 +9,9 @@ local floor=math.floor
 local function round(x) return floor(x+0.5) end
 local function pct(r) return round(100*r).."%" end
 local serif="NotoSerif-Bold.ttf"
+local function cleanTitle(item)
+    return (item.title:gsub("_"," "):gsub("%s+"," "):gsub("^ ",""):gsub(" $",""))
+end
 local function split(q)
     local k,dist=nil,math.huge
     for pos in q:gmatch("() ") do
@@ -52,7 +55,7 @@ return function(self,bb,x,y)
     -- BB8 buffers are indexed directly, never the device framebuffer.
     local function book(item,img,u,v,w,h)
         local fw,fh=round(w*a),round(h*b)
-        local sw=round(math.min(26,21+(tonumber(item.pages) or 0)/80)*a)
+        local sw=round(math.min(29,23+(tonumber(item.pages) or 0)/80)*a)
         local pad=round(43*a)
         local left=pad+sw
         local width,height=left+fw,fh+round(10*b)
@@ -85,7 +88,7 @@ return function(self,bb,x,y)
                 local function rule(pos,len)
                     face:paintRect(round(fw*(1-len)/2),round(fh*pos),round(fw*len),edge,B)
                 end
-                local l,r=split(item.title)
+                local l,r=split(cleanTitle(item))
                 local ext=(item.path:match("%.([%w]+)$") or "Libro"):upper()
                 printAt(face,ext,fw/2,fh*.16,round(fw*.7),12,"cfont")
                 rule(.215,.24)
@@ -107,16 +110,29 @@ return function(self,bb,x,y)
             end
             local band=BB.new(fh,sw,BB.TYPE_BB8)
             band:fill(W)
-            printAt(band,item.title,fh/2,sw/2,round(fh*.87),13,serif)
-            local rotated=band:rotatedCopy(-90)
+            -- A separate number stays visible even when the spine title is clipped.
+            local title=cleanTitle(item)
+            local stem,number=title:match("^(.-)%s+(%d%d?%d?)$")
+            local begin=round(.055*fh)
+            if number then
+                title=stem
+                printAt(band,number,fh*.108,sw/2,round(fh*.137),13,serif)
+                band:paintRect(round(fh*.19),round(sw*.18),math.max(1,round(scale)),round(sw*.64),B)
+                begin=round(.22*fh)
+            end
+            local limit=round(fh*.945)-begin
+            local size=math.min(14,math.max(10,limit/(math.max(1,#title)*.56*scale)))
+            printAt(band,title,begin+limit/2,sw/2,limit,size,serif)
+            local rotated=band:rotatedCopy(90)
             spine:blitFrom(rotated,0,0,0,0,sw,fh)
             rotated:free()
             band:free()
             local dst=out.data
+            local frontDrop,spineDrop=.15,.068
             for i=0,width-1 do
                 local back=i<left
                 local t=back and (left-i)/left or (i-left)/fw
-                local cy=fh-1-fh*t*(back and .05 or .065)
+                local cy=fh-1-fh*t*(back and .048 or frontDrop*.5)
                 local radius=math.max(1,round(10*b))
                 for j=math.max(0,round(cy)-radius),math.min(height-1,round(cy)+radius) do
                     local fade=math.max(0,1-((j-cy)/radius)^2)*(1-t)
@@ -127,30 +143,40 @@ return function(self,bb,x,y)
                 local pixels=src.data
                 for i=0,n-1 do
                     local t=(back and n-1-i or i)/(n-1)
-                    local ratio=1-(back and .058 or .128)*t
-                    local top=round((1-ratio)*(fh-1)/2)
+                    local drop=back and spineDrop or frontDrop
+                    local ratio=1-drop*t
+                    local inset=(1-ratio)*(fh-1)/2
+                    local top=floor(inset)
                     local span=fh-1-2*top
-                    local p=t*(back and .942 or .872)/ratio
+                    local p=t*(1-drop)/ratio
                     local sx=math.min(n-1,math.max(0,(back and 1-p or p)*(n-1)))
                     local ix=math.min(n-2,floor(sx))
                     local frac=sx-ix
                     local shade=1
                     if back then
-                        shade=.69+.19*math.sin(math.pi*t)
+                        shade=.65+.26*math.sin(math.pi*t)^.75
                     elseif i<.052*n then
                         shade=.91+.09*math.cos(math.pi*2*i/(.052*n))
                     end
                     local edge=(back and i==0) or (not back and i==n-1)
                     for j=0,span do
-                        local sy=j*(fh-1)/span
+                        local sy=math.max(0,math.min(fh-1,(top+j-inset)/ratio))
                         local iy=math.min(fh-2,floor(sy))
                         local f=sy-iy
                         local k=iy*n+ix
                         local upper=pixels[k].a*(1-frac)+pixels[k+1].a*frac
                         local lower=pixels[k+n].a*(1-frac)+pixels[k+n+1].a*frac
                         local val=(upper*(1-f)+lower*f)*shade
-                        if edge or j==0 or j==span then val=val*.52 end
-                        dst[(top+j)*width+offset+i].a=round(val)
+                        local at=(top+j)*width+offset+i
+                        if edge then val=val*.55 end
+                        -- Blend the very edge into the paper/shadow at fractional coverage.
+                        if j==0 or j==span then
+                            local f0=inset-top
+                            val=val*.55*(1-f0)+dst[at].a*f0
+                        elseif j==1 or j==span-1 then
+                            val=val*(1-.45*(inset-top))
+                        end
+                        dst[at].a=round(val)
                     end
                 end
             end
@@ -243,11 +269,12 @@ return function(self,bb,x,y)
     local h=self.hero
     if h then
         image(h,104,161,173,263,true)
-        if #h.title>15 then
-            local l,r=split(h.title)
+        local heading=cleanTitle(h)
+        if #heading>15 then
+            local l,r=split(heading)
             label(l,332,182,365,27)
             label(r,332,217,365,27)
-        else label(h.title,332,205,365,43) end
+        else label(heading,332,205,365,43) end
         label(h.author or "Autore non indicato",334,252,360,24,"NotoSerif-Italic.ttf")
         box(335,284,286,16)
         local ratio=h.r or 0
