@@ -5,7 +5,6 @@ local Text=require("ui/widget/textwidget")
 local Device=require("device")
 local Screen=Device.screen
 local B,W=BB.COLOR_BLACK,BB.COLOR_WHITE
-local grey=BB.Color8(205)
 local floor=math.floor
 local function round(x) return floor(x+0.5) end
 local function pct(r) return round(100*r).."%" end
@@ -49,34 +48,131 @@ return function(self,bb,x,y)
         local n=math.max(1,math.ceil(math.max(math.abs(j-u),math.abs(k-v))*scale))
         for i=0,n do rect(u+(j-u)*i/n,v+(k-v)*i/n,2,2,c) end
     end
+    -- Project two independent faces onto a shared hinge. Only fresh, unrotated
+    -- BB8 buffers are indexed directly, never the device framebuffer.
+    local function book(item,img,u,v,w,h)
+        local fw,fh=round(w*a),round(h*b)
+        local sw=round(math.min(26,21+(tonumber(item.pages) or 0)/80)*a)
+        local pad=round(43*a)
+        local left=pad+sw
+        local width,height=left+fw,fh+round(10*b)
+        local cached=item.kansoBook
+        if not cached or cached.source~=img or cached.width~=width or cached.height~=height then
+            local out=BB.new(width,height,BB.TYPE_BB8)
+            out:fill(W)
+            local face=BB.new(fw,fh,BB.TYPE_BB8)
+            local spine=BB.new(sw,fh,BB.TYPE_BB8)
+            spine:fill(W)
+            local function printAt(dst,str,cx,cy,limit,size,font,ink)
+                local f=Font:getFace(font,math.max(7,round(size*scale/unit)))
+                local t=Text:new{text=tostring(str):gsub("[\r\n]+"," "),face=f,
+                    max_width=limit,fgcolor=ink or B}
+                local dim=t:getSize()
+                t:paintTo(dst,round(cx-dim.w/2),round(cy-dim.h/2))
+                t:free()
+            end
+            if img then
+                local src=img
+                if img:getWidth()~=fw or img:getHeight()~=fh then src=img:scale(fw,fh) end
+                face:fill(W)
+                face:blitFrom(src,0,0,0,0,fw,fh)
+                if src~=img then src:free() end
+            else
+                -- A typeset cover for documents without embedded artwork.
+                face:fill(BB.Color8(241))
+                local edge=math.max(1,round(scale))
+                face:paintBorder(round(fw*.07),round(fh*.045),round(fw*.86),round(fh*.91),edge,B)
+                local function rule(pos,len)
+                    face:paintRect(round(fw*(1-len)/2),round(fh*pos),round(fw*len),edge,B)
+                end
+                local l,r=split(item.title)
+                local ext=(item.path:match("%.([%w]+)$") or "Libro"):upper()
+                printAt(face,ext,fw/2,fh*.16,round(fw*.7),12,"cfont")
+                rule(.215,.24)
+                printAt(face,l,fw/2,fh*(r=="" and .46 or .405),round(fw*.78),18,serif)
+                if r~="" then printAt(face,r,fw/2,fh*.51,round(fw*.78),18,serif) end
+                rule(.62,.42)
+                if item.author and item.author~="" then
+                    printAt(face,item.author,fw/2,fh*.71,round(fw*.76),12,"cfont")
+                end
+                -- Small open-book mark.
+                for i=-round(fw*.105),round(fw*.105) do
+                    local t=math.abs(i)/(fw*.105)
+                    local y0=round(fh*(.845-.012*t*(2-t)))
+                    local len=round(fh*.048)
+                    local thick=(i==0 or math.abs(i)==round(fw*.105)) and len or edge
+                    face:paintRect(floor(fw/2)+i,y0,1,thick,B)
+                    face:paintRect(floor(fw/2)+i,y0+len,1,edge,B)
+                end
+            end
+            local band=BB.new(fh,sw,BB.TYPE_BB8)
+            band:fill(W)
+            printAt(band,item.title,fh/2,sw/2,round(fh*.87),13,serif)
+            local rotated=band:rotatedCopy(-90)
+            spine:blitFrom(rotated,0,0,0,0,sw,fh)
+            rotated:free()
+            band:free()
+            local dst=out.data
+            for i=0,width-1 do
+                local back=i<left
+                local t=back and (left-i)/left or (i-left)/fw
+                local cy=fh-1-fh*t*(back and .05 or .065)
+                local radius=math.max(1,round(10*b))
+                for j=math.max(0,round(cy)-radius),math.min(height-1,round(cy)+radius) do
+                    local fade=math.max(0,1-((j-cy)/radius)^2)*(1-t)
+                    dst[j*width+i].a=round(255-84*fade*fade)
+                end
+            end
+            local function project(src,n,offset,back)
+                local pixels=src.data
+                for i=0,n-1 do
+                    local t=(back and n-1-i or i)/(n-1)
+                    local ratio=1-(back and .058 or .128)*t
+                    local top=round((1-ratio)*(fh-1)/2)
+                    local span=fh-1-2*top
+                    local p=t*(back and .942 or .872)/ratio
+                    local sx=math.min(n-1,math.max(0,(back and 1-p or p)*(n-1)))
+                    local ix=math.min(n-2,floor(sx))
+                    local frac=sx-ix
+                    local shade=1
+                    if back then
+                        shade=.69+.19*math.sin(math.pi*t)
+                    elseif i<.052*n then
+                        shade=.91+.09*math.cos(math.pi*2*i/(.052*n))
+                    end
+                    local edge=(back and i==0) or (not back and i==n-1)
+                    for j=0,span do
+                        local sy=j*(fh-1)/span
+                        local iy=math.min(fh-2,floor(sy))
+                        local f=sy-iy
+                        local k=iy*n+ix
+                        local upper=pixels[k].a*(1-frac)+pixels[k+1].a*frac
+                        local lower=pixels[k+n].a*(1-frac)+pixels[k+n+1].a*frac
+                        local val=(upper*(1-f)+lower*f)*shade
+                        if edge or j==0 or j==span then val=val*.52 end
+                        dst[(top+j)*width+offset+i].a=round(val)
+                    end
+                end
+            end
+            project(spine,sw,pad,true)
+            project(face,fw,left,false)
+            spine:free()
+            face:free()
+            if cached then cached.buffer:free() end
+            cached={source=img,width=width,height=height,buffer=out}
+            item.kansoBook=cached
+        end
+        bb:blitFrom(cached.buffer,X(u)-left,Y(v),0,0,width,height)
+    end
     local function image(item,u,v,w,h,hero)
         local img=not G_reader_settings:isTrue("kanso_text") and self.cache[item.path]
-        if hero then
-            local spine=math.min(28,16+floor((item.pages or 180)/32))
-            rect(u-spine-8,v+h-5,w+spine+5,7,grey)
-            rect(u-spine,v,spine,h,grey)
-            box(u-spine,v,spine,h)
-            local tw=Text:new{text=item.title,face=Font:getFace("tfont",math.max(7,round(13*scale/unit))),max_width=round((h-18)*b)}
-            local dim=tw:getSize()
-            local tmp=BB.new(math.max(1,dim.w),math.max(1,dim.h),BB.TYPE_BB8)
-            tmp:fill(grey);tw:paintTo(tmp,0,0);tw:free()
-            local rot=tmp:rotatedCopy(-90)
-            bb:blitFrom(rot,X(u-spine/2)-floor(rot:getWidth()/2),Y(v+h/2)-floor(rot:getHeight()/2),0,0,rot:getWidth(),rot:getHeight())
-            rot:free();tmp:free()
-        end
+        if hero then return book(item,img,u,v,w,h) end
         rect(u,v,w,h,W)
         if img then
             local ww,hh=round(w*a),round(h*b)
             local use=img
             if ww~=img:getWidth() or hh~=img:getHeight() then use=img:scale(ww,hh) end
-            if hero then
-                local strips=36
-                for i=0,strips-1 do
-                    local left,right=floor(ww*i/strips),floor(ww*(i+1)/strips)
-                    local dy=round(11*b*i/strips)
-                    bb:blitFrom(use,X(u)+left,Y(v)+dy,left,dy,right-left,hh-2*dy)
-                end
-            else bb:blitFrom(use,X(u),Y(v),0,0,ww,hh) end
+            bb:blitFrom(use,X(u),Y(v),0,0,ww,hh)
             if use~=img then use:free() end
         else
             rect(u+7,v+7,w-14,h-14,BB.Color8(239))
@@ -87,10 +183,7 @@ return function(self,bb,x,y)
             label(l,u+9,v+h/2,w-18,16,serif,true)
             label(r,u+9,v+h/2+24,w-18,16,serif,true)
         end
-        if hero and img then
-            line(u,v,u+w,v+11,B);line(u,v+h,u+w,v+h-11,B)
-            rect(u,v,1,h);rect(u+w-1,v+11,1,h-22)
-        else box(u,v,w,h) end
+        box(u,v,w,h)
     end
     rect(0,0,720,930,W)
     local now=os.date("*t")
