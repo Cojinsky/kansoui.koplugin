@@ -335,6 +335,13 @@ function Home:touch(g,hold)
     elseif y<145 then self:onBack()
     elseif y<445 then self:open(self.hero,hold or (x>=590 and y>340))
     elseif y<495 then self:browse(self.folder)
+    elseif self.shelfHits and y<self.shelfBottom then
+        for _,r in ipairs(self.shelfHits) do
+            if x>=r.x and x<r.x+r.w and y>=r.y and y<r.y+r.h then
+                self:selectTab(r.index)
+                break
+            end
+        end
     elseif y<550 then
         local i=math.floor((x-22)*self.count/676)+self.start
         if self.shelves[i] then self:selectTab(i) end
@@ -358,7 +365,7 @@ function Home:onKansoswipe(_,g)
     if g.direction=="south" then return self:onBack() end
     if g.direction=="west" or g.direction=="east" then
         local d=g.direction=="west" and 1 or -1
-        if g.pos.y*930/self.dimen.h<550 and #self.shelves>0 then self:selectTab((self.tab-1+d)%#self.shelves+1)
+        if g.pos.y*930/self.dimen.h<(self.shelfBottom or 550) and #self.shelves>0 then self:selectTab((self.tab-1+d)%#self.shelves+1)
         else self:page(self.num+d) end
     end
     return true
