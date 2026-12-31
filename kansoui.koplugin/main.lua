@@ -42,6 +42,7 @@ function K:init()
     end
     self:onDispatcherRegisterActions()
     self.ui.menu:registerToMainMenu(self)
+    self:installFileMenu()
     local returning=D.returnHome
     D.returnHome=nil
     if not D.disabled and (returning or S:isTrue("kanso_auto")) then
@@ -160,6 +161,32 @@ function K:addToMainMenu(items)
         UI:nextTick(function() self:onKansoHome() end)
     end}
 end
+local function kansoIcon()
+    local dir=require("datastorage"):getDataDir().."/icons"
+    lfs.mkdir(dir)
+    local f=io.open(dir.."/kansoui.menu.svg","w")
+    if f then f:write([=[<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><g fill="none" stroke="black" stroke-width="4"><path d="M7 25 Q24 25 30 43 M12 18 Q32 19 36 43 M31 29 Q40 12 53 12 M36 43 Q42 23 58 20 M5 48 Q32 38 59 48"/></g><circle cx="55" cy="56" r="3"/></svg>]=]);f:close() end
+end
+function K:installFileMenu()
+    local native=self.ui.menu
+    if not native or not native.setUpdateItemTable or native.kansoFileHook then return end
+    kansoIcon()
+    local owner=self
+    local original=native.setUpdateItemTable
+    native.kansoFileHook=true
+    native.setUpdateItemTable=function(n,...)
+        original(n,...)
+        local tabs=n.tab_item_table
+        if not tabs then return end
+        for _,tab in ipairs(tabs) do if tab.icon=="kansoui.menu" then return end end
+        table.insert(tabs,math.min(3,#tabs+1),{icon="kansoui.menu",text="Kanso UI",
+            {text="Apri Kanso UI",callback=function() UI:nextTick(function() owner:onKansoHome() end) end},
+            {text_func=function() return "Avvio automatico · "..(S:isTrue("kanso_auto") and "Sì" or "No") end,
+                keep_menu_open=true,callback=function(m) S:saveSetting("kanso_auto",not S:isTrue("kanso_auto"));S:flush();m:updateItems() end},
+            {text="Versione 0.2.0 Alpha 13",keep_menu_open=true,callback=function() end}})
+    end
+    native.tab_item_table=nil
+end
 function K:onKansoHome()
     if self.ui.document or self.home then return end
     D.disabled=nil
@@ -167,6 +194,7 @@ function K:onKansoHome()
         local w=Home:new{owner=self,fm=self.ui}
         self.home=w
         UI:show(w)
+        w:queue()
         w:startClock()
     end)
     return true
@@ -510,7 +538,7 @@ function Home:backgroundDone(rev,kind,unchanged)
     if not unchanged then self.backgroundChanged=true end
     if not next(self.pendingWork) and self.backgroundChanged then
         self.backgroundChanged=false
-        if UI:getTopmostVisibleWidget()==self then UI:setDirty(self,"ui") end
+        UI:setDirty(self,"ui")
     end
 end
 function Home:queue()
@@ -522,10 +550,10 @@ function Home:queue()
         keep[v.path]=true
         if self.cache[v.path]==nil then todo[#todo+1]=v.path end
     end
+    add(self.hero)
     if self.popup then
         for _,cell in ipairs(self.popup.cells) do add(cell.book) end
     end
-    add(self.hero)
     for _,v in ipairs(self.visible) do add(v.cover or v) end
     self.pendingWork={counts=true,covers=true}
     self.backgroundChanged=false
@@ -557,18 +585,15 @@ function Home:queue()
         if not path then return end
         if self.cache[path]==nil then
             local ok,b=pcall(function()
-                local img=self.fm.bookinfo:getCoverImage(nil,path)
-                if img then
-                    local w=math.floor(self.dimen.w*(self.hero and path==self.hero.path and 0.26 or 0.225))
-                    -- Own the thumbnail and avoid the MuPDF scaling path for cover buffers.
-                    local scaled=img:scale(w,math.floor(w*1.35))
-                    return scaled
-                end
+                local w=math.floor(self.dimen.w*0.26)
+                return require("kansocovercache").get(path,w,math.floor(w*1.35),function()
+                    return self.fm.bookinfo:getCoverImage(nil,path)
+                end)
             end)
             self.cache[path]=ok and b or nil
             while trim() do end
         end
-        if #todo>0 then UI:scheduleIn(0.06,batch) else self:backgroundDone(rev,"covers") end
+        if #todo>0 then UI:scheduleIn(0.03,batch) else self:backgroundDone(rev,"covers") end
     end
     if #todo>0 then UI:scheduleIn(0.03,batch) else self:backgroundDone(rev,"covers",true) end
 end
@@ -675,7 +700,7 @@ function Home:optionRows()
         {"Ordina scaffali…",function() self:sortShelves() end},
         {"Aggiorna scaffali",function()
             for _,b in pairs(self.cache) do if b then b:free() end end
-            self.cache={};self.coverAge={};D.coverCache=self.cache;D.coverAge=self.coverAge;self:reload()
+            self.cache={};self.coverAge={};D.coverCache=self.cache;D.coverAge=self.coverAge;require("kansocovercache").clear();self:reload()
         end},
         {"Chiudi Kanso UI",function() self.owner:closeKanso() end},
         {"Dopo comandi rapidi · "..((S:readSetting("kanso_quick_return") == false) and "Lettura" or "Menu"),function() S:saveSetting("kanso_quick_return",(S:readSetting("kanso_quick_return") == false));S:flush() end},
@@ -684,7 +709,7 @@ end
 function Home:options()
     local rows=self:optionRows()
     rows[#rows+1]={"Chiudi",function() end}
-    menu("Kanso UI · 0.2 Alpha 12",rows)
+    menu("Kanso UI · 0.2 Alpha 13",rows)
 end
 function Home:touch(g,hold)
     local x,y=g.pos.x*720/self.dimen.w,g.pos.y*930/self.dimen.h
@@ -738,7 +763,7 @@ function Home:showTopMenu()
         if not native.tab_item_table then native:setUpdateItemTable() end
         local original=native.tab_item_table
         local tabs={}
-        for i,v in ipairs(original) do tabs[i]=v end
+        for _,v in ipairs(original) do if v.icon~="kansoui.menu" then tabs[#tabs+1]=v end end
         -- Use native tab content, not a callback opening a floating dialog.
         local quick={icon="appbar.settings",text="Rapidi"}
         local events={"ToggleWifi","ShowFlDialog","ToggleNightMode","RequestSuspend"}
@@ -748,13 +773,19 @@ function Home:showTopMenu()
             quick[#quick+1]={text=names[i],callback=function() home.fm:handleEvent(Event:new(ev)) end}
         end
         local item={icon="kansoui.menu",text="Kanso UI"}
-        for _,row in ipairs(home:optionRows()) do
-            local cb=row[2]
-            item[#item+1]={text=row[1],callback=function() safe(cb) end}
+        for i,row in ipairs(home:optionRows()) do
+            local idx=i
+            local closing=row[1]=="Chiudi Kanso UI"
+            item[#item+1]={text_func=function() return home:optionRows()[idx][1] end,
+                keep_menu_open=not closing,callback=function(m)
+                    if closing then m:closeMenu();safe(row[2]);return end
+                    safe(home:optionRows()[idx][2])
+                    if not home.closed then m:updateItems() end
+                end}
         end
         -- Preserve the native file/settings/tools/search/menu tabs.
         if #tabs<7 then table.insert(tabs,1,quick) end
-        if #tabs>=7 then tabs[3]=item else table.insert(tabs,3,item) end
+        table.insert(tabs,math.min(3,#tabs+1),item)
         local dir=require("datastorage"):getDataDir().."/icons"
         lfs.mkdir(dir)
         local file=io.open(dir.."/kansoui.menu.svg","w")
