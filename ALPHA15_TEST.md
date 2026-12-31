@@ -1,0 +1,3 @@
+# Alpha 15 recovery
+Removed all file manager method overrides introduced in Alpha 13/14. Native Tools entry remains. Dedicated logo only inside Kanso Home; permanent native tab deferred. Native exit/restart callbacks copied and overlay closed before dispatch. Original native table restored after showing. Retained Alpha 14 cover queue and disk cache diagnostics. Settings toggles flush without unnecessary queue restart. Static checks: no file manager method assignments remain. Compared menu API with KOReader v2026.07.1. Lua execution and device testing not performed.
+Acceptance: native menu first, restart, manual Kanso Home, covers, close Kanso, native menu again, restart and exit, reading progress. Stop on any crash.

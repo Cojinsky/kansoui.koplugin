@@ -42,7 +42,6 @@ function K:init()
     end
     self:onDispatcherRegisterActions()
     self.ui.menu:registerToMainMenu(self)
-    self:installFileMenu()
     local returning=D.returnHome
     D.returnHome=nil
     if not D.disabled and (returning or S:isTrue("kanso_auto")) then
@@ -166,40 +165,6 @@ local function kansoIcon()
     lfs.mkdir(dir)
     local f=io.open(dir.."/kansoui.menu.svg","w")
     if f then f:write([=[<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><g fill="none" stroke="black" stroke-width="4"><path d="M7 25 Q24 25 30 43 M12 18 Q32 19 36 43 M31 29 Q40 12 53 12 M36 43 Q42 23 58 20 M5 48 Q32 38 59 48"/></g><circle cx="55" cy="56" r="3"/></svg>]=]);f:close() end
-end
-function K:installFileMenu()
-    local native=self.ui.menu
-    if not native or not native.setUpdateItemTable or native.kansoFileHook then return end
-    kansoIcon()
-    local owner=self
-    local original=native.setUpdateItemTable
-    native.kansoFileHook=true
-    native.setUpdateItemTable=function(n,...)
-        original(n,...)
-        local tabs=n.tab_item_table
-        if not tabs then return end
-        for _,tab in ipairs(tabs) do if tab.icon=="kansoui.menu" then return end end
-        table.insert(tabs,math.min(3,#tabs+1),{icon="kansoui.menu",text="Kanso UI",
-            {text="Apri Kanso UI",callback=function() UI:nextTick(function() owner:onKansoHome() end) end},
-            {text_func=function() return "Avvio automatico · "..(S:isTrue("kanso_auto") and "Sì" or "No") end,
-                keep_menu_open=true,callback=function(m) S:saveSetting("kanso_auto",not S:isTrue("kanso_auto"));S:flush();m:updateItems() end},
-            {text="Versione 0.2.0 Alpha 14",keep_menu_open=true,callback=function() end}})
-    end
-    local show=native.onShowMenu
-    if show then
-        native.onShowMenu=function(n,...)
-            if not owner.home then n:setUpdateItemTable() end
-            return show(n,...)
-        end
-    end
-    local exit=native.exitOrRestart
-    if exit then
-        native.exitOrRestart=function(n,...)
-            if owner.home then UI:close(owner.home) end
-            return exit(n,...)
-        end
-    end
-    native.tab_item_table=nil
 end
 function K:onKansoHome()
     if self.ui.document or self.home then return end
@@ -558,8 +523,8 @@ function Home:backgroundPaint(rev,kind)
         if self.closed or rev~=self.rev then return end
         self.paintPending[kind]=nil
         local d=self.dimen
-        local y=kind=="counts" and .56 or .15
-        local bottom=.92
+        local y=kind=="counts" and .50 or .09
+        local bottom=.96
         if self.popup then y=.12;bottom=.95 end
         UI:setDirty(self,"ui",Geom:new{x=0,y=math.floor(d.h*y),w=d.w,h=math.ceil(d.h*(bottom-y))})
     end)
@@ -607,7 +572,7 @@ function Home:queue()
     local function batch()
         if self.closed or rev~=self.rev then return end
         local path=table.remove(todo,1)
-        if not path then return end
+        if not path then self:countSeries(rev);return end
         if self.cache[path]==nil then
             local ok,b=pcall(function()
                 local w=math.floor(self.dimen.w*0.26)
@@ -626,7 +591,7 @@ end
 function Home:onCloseWidget()
     self.closed=true
     if self.clockTick then UI:unschedule(self.clockTick);self.clockTick=nil end
-    self.owner.home=nil
+    if self.owner.home==self then self.owner.home=nil end
     if self.hero and self.hero.kansoBook then self.hero.kansoBook.buffer:free();self.hero.kansoBook=nil end
     UI:setDirty(nil,"ui")
 end
@@ -696,7 +661,7 @@ function Home:transfer()
     menu("Trasferisci",rows)
 end
 function Home:optionRows()
-    local function switch(k) S:saveSetting(k,not S:isTrue(k));self:refresh() end
+    local function switch(k) S:saveSetting(k,not S:isTrue(k));S:flush();if k=="kanso_text" then self:refresh() end end
     local function state(k) return S:isTrue(k) and "Sì" or "No" end
     return {
         {"Nome nel saluto…",function()
@@ -786,10 +751,37 @@ function Home:showTopMenu()
     if native.menu_container then return true end
     local home=self
     safe(function()
-        if not native.tab_item_table then native:setUpdateItemTable() end
+        if type(native.tab_item_table)~="table" then native:setUpdateItemTable() end
         local original=native.tab_item_table
+        if type(original)~="table" then error("Native menu unavailable") end
         local tabs={}
-        for _,v in ipairs(original) do if v.icon~="kansoui.menu" then tabs[#tabs+1]=v end end
+        local _=require("gettext")
+        local function copyItem(v)
+            if type(v)~="table" then return v end
+            local c={}
+            for k,x in pairs(v) do c[k]=x end
+            if type(v.sub_item_table)=="table" then
+                c.sub_item_table={}
+                for i,x in ipairs(v.sub_item_table) do c.sub_item_table[i]=copyItem(x) end
+            end
+            for i,x in ipairs(v) do c[i]=copyItem(x) end
+            if v.text==_("Exit") or v.text==_("Restart KOReader") then
+                for _,key in ipairs({"callback","hold_callback"}) do
+                    local cb=v[key]
+                    if type(cb)=="function" then
+                        c[key]=function(...)
+                            local args={...}
+                            if native.menu_container then native:onCloseFileManagerMenu() end
+                            if not home.closed then UI:close(home) end
+                            UI:nextTick(function() cb(unpack(args)) end)
+                        end
+                        c.keep_menu_open=true
+                    end
+                end
+            end
+            return c
+        end
+        for _,v in ipairs(original) do if type(v)=="table" and v.icon~="kansoui.menu" then tabs[#tabs+1]=copyItem(v) end end
         -- Use native tab content, not a callback opening a floating dialog.
         local quick={icon="appbar.settings",text="Rapidi"}
         local events={"ToggleWifi","ShowFlDialog","ToggleNightMode","RequestSuspend"}
@@ -804,7 +796,7 @@ function Home:showTopMenu()
             local closing=row[1]=="Chiudi Kanso UI"
             item[#item+1]={text_func=function() return home:optionRows()[idx][1] end,
                 keep_menu_open=true,callback=function(m)
-                    if closing then UI:nextTick(function() safe(row[2]) end);return end
+                    if closing then UI:nextTick(function() if not home.closed then safe(row[2]) end end);return end
                     safe(home:optionRows()[idx][2])
                     if not home.closed and m and m.updateItems then m:updateItems() end
                 end}
@@ -818,7 +810,7 @@ function Home:showTopMenu()
         if file then file:write([=[<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><g fill="none" stroke="black" stroke-width="4"><path d="M7 25 Q24 25 30 43 M12 18 Q32 19 36 43 M31 29 Q40 12 53 12 M36 43 Q42 23 58 20 M5 48 Q32 38 59 48"/></g><circle cx="55" cy="56" r="3"/></svg>]=]);file:close() end
         native.tab_item_table=tabs
         local ok,err=pcall(native.onShowMenu,native,1)
-        -- Keep the active table alive until native menu closes.
+        native.tab_item_table=original
         if not ok then error(err) end
     end)
     return true
