@@ -137,7 +137,7 @@ function K:returnToKanso()
         end
     end,debug.traceback)
     if suspended then UI:setSuspendRepaints(false) end
-    UI:setDirty(nil,"ui")
+    UI:setDirty(nil,"flashui")
     if not ok then D.returnHome=nil;log.warn("Kanso return",err);note("Ritorno alla Home non riuscito.") end
 end
 function K:showReadingPanel()
@@ -147,6 +147,7 @@ function K:showReadingPanel()
     local panel=Panel:new{owner=self,reader=self.ui}
     self.readingPanel=panel
     UI:show(panel)
+    UI:setDirty(panel,"flashui",panel.dimen)
     return true
 end
 function K:addToMainMenu(items)
@@ -254,15 +255,31 @@ function Home:startClock()
     self.clockTick=function()
         if self.closed or self.sleeping then return end
         if UI:getTopmostVisibleWidget()==self then
+            self:updateWifi()
             local d=self.dimen
             UI:setDirty(self,"ui",Geom:new{x=0,y=0,w=d.w,h=math.ceil(d.h*0.065)})
         end
         UI:scheduleIn(60-tonumber(os.date("%S")),self.clockTick)
     end
     UI:scheduleIn(60-tonumber(os.date("%S")),self.clockTick)
+    if self.wifiTick then UI:unschedule(self.wifiTick) end
+    self.wifiTick=function()
+        if self.closed or self.sleeping then return end
+        if UI:getTopmostVisibleWidget()==self then
+            local old=self.wifi
+            self:updateWifi()
+            if old~=self.wifi then
+                local d=self.dimen
+                UI:setDirty(self,"ui",Geom:new{x=0,y=0,w=d.w,h=math.ceil(d.h*.065)})
+            end
+        end
+        UI:scheduleIn(1,self.wifiTick)
+    end
+    UI:scheduleIn(1,self.wifiTick)
 end
 function Home:onSuspend()
     self.sleeping=true
+    if self.wifiTick then UI:unschedule(self.wifiTick) end
     if self.clockTick then UI:unschedule(self.clockTick) end
     if not self.closed and UI:getTopmostVisibleWidget()==self then UI:setDirty(self,"ui") end
 end
@@ -428,12 +445,12 @@ function Home:seriesPage(n)
         p.cells[i+1]={x=p.x+21+158*(i%3),y=p.y+90+218*math.floor(i/3),
             w=146,h=201,book=book,title=title}
     end
-    self:refresh()
+    self:refresh(true)
 end
 
 function Home:leaveSeries()
     self.popup=nil
-    self:refresh()
+    self:refresh(true)
 end
 
 function Home:seriesTouch(x,y,hold)
@@ -508,10 +525,10 @@ function Home:page(n)
             self.visible[j]=v
         end
     end
-    self:refresh()
+    self:refresh(true)
 end
-function Home:refresh()
-    if self.owner.home==self then UI:setDirty(self,"ui");self:queue() end
+function Home:refresh(clean)
+    if self.owner.home==self then UI:setDirty(self,clean and "flashui" or "ui");self:queue() end
 end
 -- Independent, coalesced partial updates; never wait for series counts.
 function Home:backgroundPaint(rev,kind)
@@ -569,10 +586,34 @@ function Home:queue()
     end
     while trim() do end
     if S:isTrue("kanso_text") then self:countSeries(rev);return end
+    local function finish()
+        self:countSeries(rev)
+        -- Warm at most one additional volume per idle shelf, without repainting.
+        if self.popup then return end
+        local candidate
+        for _,v in ipairs(self.visible) do
+            if v.volumes then
+                for i=2,#v.volumes do
+                    local path=v.volumes[i].path
+                    if not keep[path] and self.cache[path]==nil then candidate=path;break end
+                end
+            end
+            if candidate then break end
+        end
+        if not candidate then return end
+        UI:scheduleIn(2,function()
+            if self.closed or self.sleeping or rev~=self.rev or UI:getTopmostVisibleWidget()~=self or self.cache[candidate]~=nil then return end
+            local ok,b=pcall(function()
+                local w=math.floor(self.dimen.w*.26)
+                return require("kansocovercache").get(candidate,w,math.floor(w*1.35),function() return self.fm.bookinfo:getCoverImage(nil,candidate) end)
+            end)
+            if ok and b then self.cache[candidate]=b;self.coverAge[candidate]=self.coverClock;while trim() do end end
+        end)
+    end
     local function batch()
         if self.closed or rev~=self.rev then return end
         local path=table.remove(todo,1)
-        if not path then self:countSeries(rev);return end
+        if not path then finish();return end
         if self.cache[path]==nil then
             local ok,b=pcall(function()
                 local w=math.floor(self.dimen.w*0.26)
@@ -584,12 +625,13 @@ function Home:queue()
             if ok and b then self:backgroundPaint(rev,"covers") else log.warn("Kanso cover unavailable",path,b) end
             while trim() do end
         end
-        if #todo>0 then UI:scheduleIn(0.03,batch) else self:countSeries(rev) end
+        if #todo>0 then UI:scheduleIn(0.03,batch) else finish() end
     end
-    if #todo>0 then UI:scheduleIn(0.03,batch) else self:countSeries(rev) end
+    if #todo>0 then UI:scheduleIn(0.03,batch) else finish() end
 end
 function Home:onCloseWidget()
     self.closed=true
+    if self.wifiTick then UI:unschedule(self.wifiTick);self.wifiTick=nil end
     if self.clockTick then UI:unschedule(self.clockTick);self.clockTick=nil end
     if self.owner.home==self then self.owner.home=nil end
     if self.hero and self.hero.kansoBook then self.hero.kansoBook.buffer:free();self.hero.kansoBook=nil end
@@ -700,7 +742,9 @@ end
 function Home:options()
     local rows=self:optionRows()
     rows[#rows+1]={"Chiudi",function() end}
-    menu("Kanso UI · 0.2 Alpha 14",rows)
+    local ok,meta=pcall(dofile,self.owner.path.."/_meta.lua")
+    local version=ok and type(meta)=="table" and meta.version or "versione non disponibile"
+    menu("Kanso UI · "..version,rows)
 end
 function Home:touch(g,hold)
     local x,y=g.pos.x*720/self.dimen.w,g.pos.y*930/self.dimen.h

@@ -19,6 +19,8 @@ function Panel:init()
     self.key_events={Back={{"Back"}}}
     local r=self.reader
     if self.home then self.dimen.h=math.floor(Screen:getHeight()*.32);return end
+    local okmark,marked=pcall(function() return r.bookmark:isPageBookmarked() end)
+    self.bookmarked=okmark and marked or false
     local props=r.doc_props or r.doc_settings:readSetting("doc_props") or {}
     self.title=props.title or r.document.file:match("[^/]+$")
     self.author=props.authors or ""
@@ -158,6 +160,13 @@ function Panel:paintTo(bb,x,y)
         local radius=math.floor(math.min(w/720,h/360)*23)
         bb:paintCircle(X(cx),Y(239),radius,B,math.max(1,math.floor(w/720*1.5)))
         glyph(i,cx,239)
+        if i==2 and self.bookmarked then
+            local unit=math.min(w/720,h/360)
+            for yy=-9,8 do
+                local half=yy<=4 and 5 or math.max(0,9-yy)
+                bb:paintRect(math.floor(X(cx)-half*unit),math.floor(Y(239)+yy*unit),math.max(1,math.floor(2*half*unit)),math.max(1,math.ceil(unit)),B)
+            end
+        end
     end
     bb:paintBorder(X(586),Y(216),X(114)-X(0),Y(46)-Y(0),math.max(1,math.floor(w/720*1.5)),B)
     glyph(7,607,239)
@@ -173,7 +182,7 @@ end
 function Panel:onCloseWidget()
     if self.owner.readingPanel==self then self.owner.readingPanel=nil end
     if self.cover then self.cover:free();self.cover=nil end
-    UI:setDirty(nil,"ui",self.dimen)
+    UI:setDirty(nil,"flashui",self.dimen)
 end
 function Panel:onBack() self:close();return true end
 function Panel:onPanelSwipe(_,ges)
