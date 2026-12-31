@@ -78,72 +78,52 @@ function K:installReaderMenus()
     local native=self.ui.menu
     if not native or not native.onSwipeShowMenu then return end
     local owner=self
-    local swipe,tap,press=native.onSwipeShowMenu,native.onTapShowMenu,native.onPressMenu
-    -- Instance-local hooks: native zones, no global settings or Magnifier hooks.
     native.onSwipeShowMenu=function(n,ges)
         if ges and ges.direction=="south" then
-            if n.activation_menu=="tap" then return end
             owner.ui:handleEvent(Event:new("HandledAsSwipe"))
             owner:showReadingPanel()
             return true
         end
-        return swipe(n,ges)
     end
-    native.onTapShowMenu=function(n,ges)
-        if n.activation_menu=="swipe" then return end
-        owner.ui:handleEvent(Event:new("CloseConfigMenu"))
-        return n:onShowMenu(n:_getTabIndexFromLocation(ges))
+    native.onTapShowMenu=function()
+        owner:showReadingPanel()
+        return true
     end
-    native.onPressMenu=function(n)
-        owner.ui:handleEvent(Event:new("CloseConfigMenu"))
-        return n:onShowMenu()
+    native.onPressMenu=function()
+        owner:showReadingPanel()
+        return true
     end
 end
 function K:returnToKanso()
     local reader=self.ui
-    if not reader.document or not reader.showFileManager then
-        return note("Usa il pulsante Libreria nel menu KOReader.")
-    end
+    if not reader.document or not reader.showFileManager then return end
     local file=reader.document.file
     self:closeReaderMenus()
-    UI:nextTick(function()
-        D.returnHome=true
-        reader:onClose()
+    local suspended=false
+    local ok,err=xpcall(function()
+        if UI.setSuspendRepaints and (not UI.getSuspendRepaints or not UI:getSuspendRepaints()) then
+            UI:setSuspendRepaints(true,3)
+            suspended=true
+        end
+        self:onSaveSettings()
+        reader:onClose(false)
         D.returnHome=true
         reader:showFileManager(file)
-        UI:nextTick(function()
-            local fm=require("apps/filemanager/filemanager").instance
-            if fm and fm.kansoui and not fm.kansoui.home and UI:getTopmostVisibleWidget()==fm then
-                D.returnHome=nil
-                fm.kansoui:onKansoHome()
-            end
-        end)
-    end)
+        local fm=require("apps/filemanager/filemanager").instance
+        if fm and fm.kansoui then
+            D.returnHome=nil
+            fm.kansoui:onKansoHome()
+        end
+    end,debug.traceback)
+    if suspended then UI:setSuspendRepaints(false) end
+    UI:setDirty(nil,"full")
+    if not ok then D.returnHome=nil;log.warn("Kanso return",err);note("Ritorno alla Home non riuscito.") end
 end
 function K:showReadingPanel()
     if self.readingPanel or not self.ui.document then return true end
     self:closeReaderMenus()
-    local reader=self.ui
-    local title=(reader.doc_props and reader.doc_props.title) or reader.document.file:match("[^/]+$")
-    local panel
-    local function close()
-        if self.readingPanel==panel then self.readingPanel=nil;UI:close(panel) end
-    end
-    local function button(text,cb)
-        return {text=text,callback=function() close();if cb then UI:nextTick(function() safe(cb) end) end end}
-    end
-    panel=Dialog:new{title="Kanso · Lettura\n"..title,buttons={
-        {button("Continua a leggere")},
-        {button("Home Kanso",function() self:returnToKanso() end)},
-        {button("Menu KOReader",function() reader.menu:onShowMenu() end),
-         button("Impostazioni",function() reader:handleEvent(Event:new("ShowConfigMenu")) end)},
-        {button("Profilo fumetti",function() note("Adatta: intero · Ritaglio: nessuno · Modalità: pagina. Nessuna modifica automatica.") end)}
-    }}
-    local original=panel.onCloseWidget
-    panel.onCloseWidget=function(p)
-        if self.readingPanel==p then self.readingPanel=nil end
-        if original then return original(p) end
-    end
+    local Panel=require("kansoreaderpanel")
+    local panel=Panel:new{owner=self,reader=self.ui}
     self.readingPanel=panel
     UI:show(panel)
     return true
@@ -625,7 +605,7 @@ end
 function Home:options()
     local function switch(k) S:saveSetting(k,not S:isTrue(k));self:refresh() end
     local function state(k) return S:isTrue(k) and "Sì" or "No" end
-    menu("Kanso UI · 0.2 Alpha 6",{
+    menu("Kanso UI · 0.2 Alpha 7",{
         {"Nome nel saluto…",function()
             local d
             d=require("ui/widget/inputdialog"):new{title="Il tuo nome",input=S:readSetting("kanso_name",""),
