@@ -544,13 +544,16 @@ function Home:queue()
                 local img=self.fm.bookinfo:getCoverImage(nil,path)
                 if img then
                     local w=math.floor(self.dimen.w*(self.hero and path==self.hero.path and 0.26 or 0.225))
-                    return require("ui/renderimage"):scaleBlitBuffer(img,w,math.floor(w*1.35),true)
+                    -- Own the thumbnail and avoid the MuPDF scaling path for cover buffers.
+                    local scaled=img:scale(w,math.floor(w*1.35))
+                    return scaled
                 end
             end)
             self.cache[path]=ok and b or nil
             while trim() do end
         end
-        if #todo>0 then UI:scheduleIn(0.06,batch) else UI:setDirty(self,"ui") end
+        UI:setDirty(self,"full")
+        if #todo>0 then UI:scheduleIn(0.06,batch) end
     end
     if #todo>0 then UI:scheduleIn(0.03,batch) end
 end
@@ -622,7 +625,7 @@ end
 function Home:options()
     local function switch(k) S:saveSetting(k,not S:isTrue(k));self:refresh() end
     local function state(k) return S:isTrue(k) and "Sì" or "No" end
-    menu("Kanso UI · 0.2 Alpha 5",{
+    menu("Kanso UI · 0.2 Alpha 6",{
         {"Nome nel saluto…",function()
             local d
             d=require("ui/widget/inputdialog"):new{title="Il tuo nome",input=S:readSetting("kanso_name",""),

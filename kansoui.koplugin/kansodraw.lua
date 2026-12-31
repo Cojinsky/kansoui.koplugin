@@ -136,7 +136,7 @@ return function(self,bb,x,y)
                 local radius=math.max(1,round(10*b))
                 for j=math.max(0,round(cy)-radius),math.min(height-1,round(cy)+radius) do
                     local fade=math.max(0,1-((j-cy)/radius)^2)*(1-t)
-                    dst[j*width+i].a=round(255-84*fade*fade)
+                    dst[j*tonumber(out.pixel_stride)+i].a=round(255-84*fade*fade)
                 end
             end
             local function project(src,n,offset,back)
@@ -163,11 +163,12 @@ return function(self,bb,x,y)
                         local sy=math.max(0,math.min(fh-1,(top+j-inset)/ratio))
                         local iy=math.min(fh-2,floor(sy))
                         local f=sy-iy
-                        local k=iy*n+ix
+                        local stride=tonumber(src.pixel_stride)
+                        local k=iy*stride+ix
                         local upper=pixels[k].a*(1-frac)+pixels[k+1].a*frac
-                        local lower=pixels[k+n].a*(1-frac)+pixels[k+n+1].a*frac
+                        local lower=pixels[k+stride].a*(1-frac)+pixels[k+stride+1].a*frac
                         local val=(upper*(1-f)+lower*f)*shade
-                        local at=(top+j)*width+offset+i
+                        local at=(top+j)*tonumber(out.pixel_stride)+offset+i
                         if edge then val=val*.55 end
                         -- Blend the very edge into the paper/shadow at fractional coverage.
                         if j==0 or j==span then
@@ -216,7 +217,7 @@ return function(self,bb,x,y)
     local days={"Dom","Lun","Mar","Mer","Gio","Ven","Sab"}
     local months={"gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","dic"}
     -- Reserve the corners for the Kindle sleep overlay.
-    label(days[now.wday].." "..now.day.." "..months[now.month],94,21,254,19)
+    label((self.sleeping and "" or os.date("%H:%M").."    ")..days[now.wday].." "..now.day.." "..months[now.month],94,21,254,19)
     local function limit(n) return math.max(0,math.min(100,round(n))) end
     local ok,light=pcall(function()
         local pd=Device:getPowerDevice()
