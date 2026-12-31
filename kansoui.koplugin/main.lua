@@ -601,10 +601,10 @@ function Home:transfer()
     rows[#rows+1]={"Torna a KOReader",function() self:onBack() end}
     menu("Trasferisci",rows)
 end
-function Home:options()
+function Home:optionRows()
     local function switch(k) S:saveSetting(k,not S:isTrue(k));self:refresh() end
     local function state(k) return S:isTrue(k) and "Sì" or "No" end
-    menu("Kanso UI · 0.2 Alpha 10",{
+    return {
         {"Nome nel saluto…",function()
             local d
             d=require("ui/widget/inputdialog"):new{title="Il tuo nome",input=S:readSetting("kanso_name",""),
@@ -635,7 +635,13 @@ function Home:options()
             self.cache={};self.coverAge={};self:reload()
         end},
         {"Torna a KOReader",function() self:onBack() end},
-        {"Chiudi",function() end}})
+        {"Dopo comandi rapidi · "..((S:readSetting("kanso_quick_return") == false) and "Lettura" or "Menu"),function() S:saveSetting("kanso_quick_return",(S:readSetting("kanso_quick_return") == false));S:flush() end},
+    }
+end
+function Home:options()
+    local rows=self:optionRows()
+    rows[#rows+1]={"Chiudi",function() end}
+    menu("Kanso UI · 0.2 Alpha 11",rows)
 end
 function Home:touch(g,hold)
     local x,y=g.pos.x*720/self.dimen.w,g.pos.y*930/self.dimen.h
@@ -690,21 +696,26 @@ function Home:showTopMenu()
         local original=native.tab_item_table
         local tabs={}
         for i,v in ipairs(original) do tabs[i]=v end
-        -- Keep the actual KOReader menu and its native tabs, replacing only
-        -- the third slot (insert it on installations without extra tabs).
-        local icon="kansoui.menu"
+        -- Use native tab content, not a callback opening a floating dialog.
+        local quick={icon="appbar.settings",text="Rapidi"}
+        local events={"ToggleWifi","ShowFlDialog","ToggleNightMode","RequestSuspend"}
+        local names={"Wi-Fi","Luminosità","Modalità notte","Sospendi"}
+        for i,event in ipairs(events) do
+            local ev=event
+            quick[#quick+1]={text=names[i],callback=function() home.fm:handleEvent(Event:new(ev)) end}
+        end
+        local item={icon="kansoui.menu",text="Kanso UI"}
+        for _,row in ipairs(home:optionRows()) do
+            local cb=row[2]
+            item[#item+1]={text=row[1],callback=function() safe(cb) end}
+        end
+        -- Preserve the native file/settings/tools/search/menu tabs.
+        if #tabs<7 then table.insert(tabs,1,quick) end
+        if #tabs>=7 then tabs[3]=item else table.insert(tabs,3,item) end
         local dir=require("datastorage"):getDataDir().."/icons"
         lfs.mkdir(dir)
-        local file=io.open(dir.."/"..icon..".svg","w")
-        if file then
-            file:write([=[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><g fill="none" stroke="#111" stroke-width="4" stroke-linecap="butt"><path d="M7 25 Q24 25 30 43 M12 18 Q32 19 36 43 M31 29 Q40 12 53 12 M36 43 Q42 23 58 20"/><path d="M5 48 Q32 38 59 48" stroke-width="3"/></g><circle cx="55" cy="56" r="3.5" fill="#777"/></svg>]=])
-            file:close()
-        end
-        local item={icon=icon,remember=false,callback=function()
-            native:onCloseFileManagerMenu()
-            home:options()
-        end}
-        if #tabs>=7 then tabs[3]=item else table.insert(tabs,math.min(3,#tabs+1),item) end
+        local file=io.open(dir.."/kansoui.menu.svg","w")
+        if file then file:write([=[<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><g fill="none" stroke="black" stroke-width="4"><path d="M7 25 Q24 25 30 43 M12 18 Q32 19 36 43 M31 29 Q40 12 53 12 M36 43 Q42 23 58 20 M5 48 Q32 38 59 48"/></g><circle cx="55" cy="56" r="3"/></svg>]=]);file:close() end
         native.tab_item_table=tabs
         local ok,err=pcall(native.onShowMenu,native,1)
         native.tab_item_table=original

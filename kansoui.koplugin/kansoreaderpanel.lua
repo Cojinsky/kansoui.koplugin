@@ -184,7 +184,7 @@ function Panel:onPanelTap(_,ges)
     local x=ges.pos.x/self.dimen.w*720
     local y=ges.pos.y/self.dimen.h*360
     local r,owner=self.reader,self.owner
-    local action
+    local action,quickReturn
     if self.home then
         if y<94 then
             local tab=math.min(7,math.floor(x/720*7)+1)
@@ -212,12 +212,28 @@ function Panel:onPanelTap(_,ges)
         local i=x>=586 and 7 or math.floor((x-190)/65)+1
         local events={"ToggleWifi","ToggleBookmark","ShowFlDialog","ToggleNightMode","RequestSuspend","ShowConfigMenu"}
         if i==7 then action=function() owner:returnToKanso() end
-        elseif events[i] then action=function() r:handleEvent(Event:new(events[i])) end end
+        elseif events[i] then
+            local ev=events[i]
+            quickReturn=i~=5
+            action=function() r:handleEvent(Event:new(ev)) end
+        end
     elseif y<300 then return true end
     self:close()
     if action then
         local ok,err=pcall(action)
-        if not ok then log.warn("Kanso panel action",err) end
+        if not ok then log.warn("Kanso panel action",err)
+        elseif quickReturn and G_reader_settings:readSetting("kanso_quick_return") ~= false then
+            -- Wait for native modal widgets to close; never reopen over another document.
+            local document=r.document
+            local attempts=0
+            local function restore()
+                if not document or r.document~=document or owner.readingPanel then return end
+                attempts=attempts+1
+                if UI:getTopmostVisibleWidget()==r then owner:showReadingPanel()
+                elseif attempts<1200 then UI:scheduleIn(0.25,restore) end
+            end
+            UI:nextTick(restore)
+        end
     end
     return true
 end
