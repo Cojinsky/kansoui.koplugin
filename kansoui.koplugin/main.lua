@@ -112,7 +112,7 @@ function K:closeKanso()
     self:restoreReaderMenus()
     if self.home then
         local native=self.ui.menu
-        if native and native.onCloseMenu then native:onCloseMenu() end
+        if native and native.onCloseFileManagerMenu then native:onCloseFileManagerMenu() end
         UI:close(self.home)
     end
 end
@@ -183,7 +183,21 @@ function K:installFileMenu()
             {text="Apri Kanso UI",callback=function() UI:nextTick(function() owner:onKansoHome() end) end},
             {text_func=function() return "Avvio automatico · "..(S:isTrue("kanso_auto") and "Sì" or "No") end,
                 keep_menu_open=true,callback=function(m) S:saveSetting("kanso_auto",not S:isTrue("kanso_auto"));S:flush();m:updateItems() end},
-            {text="Versione 0.2.0 Alpha 13",keep_menu_open=true,callback=function() end}})
+            {text="Versione 0.2.0 Alpha 14",keep_menu_open=true,callback=function() end}})
+    end
+    local show=native.onShowMenu
+    if show then
+        native.onShowMenu=function(n,...)
+            if not owner.home then n:setUpdateItemTable() end
+            return show(n,...)
+        end
+    end
+    local exit=native.exitOrRestart
+    if exit then
+        native.exitOrRestart=function(n,...)
+            if owner.home then UI:close(owner.home) end
+            return exit(n,...)
+        end
     end
     native.tab_item_table=nil
 end
@@ -194,7 +208,9 @@ function K:onKansoHome()
         local w=Home:new{owner=self,fm=self.ui}
         self.home=w
         UI:show(w)
-        w:queue()
+        UI:nextTick(function()
+            if not w.closed and self.home==w then w:queue() end
+        end)
         w:startClock()
     end)
     return true
@@ -532,14 +548,25 @@ end
 function Home:refresh()
     if self.owner.home==self then UI:setDirty(self,"ui");self:queue() end
 end
+-- Independent, coalesced partial updates; never wait for series counts.
+function Home:backgroundPaint(rev,kind)
+    if self.closed or rev~=self.rev then return end
+    self.paintPending=self.paintPending or {}
+    if self.paintPending[kind]==rev then return end
+    self.paintPending[kind]=rev
+    UI:scheduleIn(.12,function()
+        if self.closed or rev~=self.rev then return end
+        self.paintPending[kind]=nil
+        local d=self.dimen
+        local y=kind=="counts" and .56 or .15
+        local bottom=.92
+        if self.popup then y=.12;bottom=.95 end
+        UI:setDirty(self,"ui",Geom:new{x=0,y=math.floor(d.h*y),w=d.w,h=math.ceil(d.h*(bottom-y))})
+    end)
+end
 function Home:backgroundDone(rev,kind,unchanged)
     if self.closed or rev~=self.rev then return end
-    self.pendingWork[kind]=nil
-    if not unchanged then self.backgroundChanged=true end
-    if not next(self.pendingWork) and self.backgroundChanged then
-        self.backgroundChanged=false
-        UI:setDirty(self,"ui")
-    end
+    if not unchanged then self:backgroundPaint(rev,kind) end
 end
 function Home:queue()
     self.rev=(self.rev or 0)+1
@@ -555,9 +582,7 @@ function Home:queue()
         for _,cell in ipairs(self.popup.cells) do add(cell.book) end
     end
     for _,v in ipairs(self.visible) do add(v.cover or v) end
-    self.pendingWork={counts=true,covers=true}
-    self.backgroundChanged=false
-    self:countSeries(rev)
+    -- Start counts only after visible cover extraction completes.
     -- Retain a bounded working set across tabs; never evict visible covers.
     self.coverAge=self.coverAge or {}
     self.coverClock=(self.coverClock or 0)+1
@@ -578,7 +603,7 @@ function Home:queue()
         end
     end
     while trim() do end
-    if S:isTrue("kanso_text") then self:backgroundDone(rev,"covers",true);return end
+    if S:isTrue("kanso_text") then self:countSeries(rev);return end
     local function batch()
         if self.closed or rev~=self.rev then return end
         local path=table.remove(todo,1)
@@ -591,11 +616,12 @@ function Home:queue()
                 end)
             end)
             self.cache[path]=ok and b or nil
+            if ok and b then self:backgroundPaint(rev,"covers") else log.warn("Kanso cover unavailable",path,b) end
             while trim() do end
         end
-        if #todo>0 then UI:scheduleIn(0.03,batch) else self:backgroundDone(rev,"covers") end
+        if #todo>0 then UI:scheduleIn(0.03,batch) else self:countSeries(rev) end
     end
-    if #todo>0 then UI:scheduleIn(0.03,batch) else self:backgroundDone(rev,"covers",true) end
+    if #todo>0 then UI:scheduleIn(0.03,batch) else self:countSeries(rev) end
 end
 function Home:onCloseWidget()
     self.closed=true
@@ -709,7 +735,7 @@ end
 function Home:options()
     local rows=self:optionRows()
     rows[#rows+1]={"Chiudi",function() end}
-    menu("Kanso UI · 0.2 Alpha 13",rows)
+    menu("Kanso UI · 0.2 Alpha 14",rows)
 end
 function Home:touch(g,hold)
     local x,y=g.pos.x*720/self.dimen.w,g.pos.y*930/self.dimen.h
@@ -777,10 +803,10 @@ function Home:showTopMenu()
             local idx=i
             local closing=row[1]=="Chiudi Kanso UI"
             item[#item+1]={text_func=function() return home:optionRows()[idx][1] end,
-                keep_menu_open=not closing,callback=function(m)
-                    if closing then m:closeMenu();safe(row[2]);return end
+                keep_menu_open=true,callback=function(m)
+                    if closing then UI:nextTick(function() safe(row[2]) end);return end
                     safe(home:optionRows()[idx][2])
-                    if not home.closed then m:updateItems() end
+                    if not home.closed and m and m.updateItems then m:updateItems() end
                 end}
         end
         -- Preserve the native file/settings/tools/search/menu tabs.
@@ -792,7 +818,7 @@ function Home:showTopMenu()
         if file then file:write([=[<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><g fill="none" stroke="black" stroke-width="4"><path d="M7 25 Q24 25 30 43 M12 18 Q32 19 36 43 M31 29 Q40 12 53 12 M36 43 Q42 23 58 20 M5 48 Q32 38 59 48"/></g><circle cx="55" cy="56" r="3"/></svg>]=]);file:close() end
         native.tab_item_table=tabs
         local ok,err=pcall(native.onShowMenu,native,1)
-        native.tab_item_table=original
+        -- Keep the active table alive until native menu closes.
         if not ok then error(err) end
     end)
     return true

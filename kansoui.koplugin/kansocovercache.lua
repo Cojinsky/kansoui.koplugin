@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-only
 local lfs=require("libs/libkoreader-lfs")
 local C={}
+local log=require("logger")
 local function directory()
     local d=require("datastorage"):getDataDir().."/kanso-covers-v1"
     lfs.mkdir(d)
@@ -44,9 +45,11 @@ function C.get(path,w,h,load)
         if f then f:close() end
         if k==key then
             local ok,img=pcall(function() return require("ui/renderimage"):renderImageFile(p,false,w,h) end)
-            if ok and img then pcall(lfs.touch,p);return img end
+            if ok and img then log.info("Kanso cache hit",p);pcall(lfs.touch,p);return img end
+            log.warn("Kanso cache decode failed",p)
         end
     end
+    log.info("Kanso cache miss",path)
     local img=load()
     if not img then return end
     local scaled=img:scale(w,h)
@@ -58,6 +61,7 @@ function C.get(path,w,h,load)
             if not os.rename(tmp,p) then os.remove(tmp);return end
             local f=io.open(p..".key","wb")
             if f then f:write(key);f:close() end
+            log.info("Kanso cache saved",p)
             trim(directory())
         end)
     end
