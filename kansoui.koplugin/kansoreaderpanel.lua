@@ -18,6 +18,7 @@ function Panel:init()
     self.ges_events={PanelTap={Range:new{ges="tap",range=all}},PanelSwipe={Range:new{ges="swipe",range=all}}}
     self.key_events={Back={{"Back"}}}
     local r=self.reader
+    if self.home then self.dimen.h=math.floor(Screen:getHeight()*.32);return end
     local props=r.doc_props or r.doc_settings:readSetting("doc_props") or {}
     self.title=props.title or r.document.file:match("[^/]+$")
     self.author=props.authors or ""
@@ -45,8 +46,46 @@ function Panel:paintTo(bb,x,y)
         t:paintTo(bb,X(a)+(center and math.floor((X(c)-X(0)-dim.w)/2) or 0),Y(b)-math.floor(dim.h/2));t:free()
     end
     rect(0,0,720,360,W)
+    if self.home then
+        local tabs={"≡","▥","▤","⚙","⚒","⌕","☰"}
+        local names={"Rapidi","File","Kanso UI","Opzioni","Strumenti","Cerca","Menu"}
+        for i=1,7 do label(tabs[i],(i-1)*720/7,34,720/7,32,true);label(names[i],(i-1)*720/7,72,720/7,16,true) end
+        rect(0,94,720,1)
+    -- Vector icons: no font glyph or external asset dependency.
+    local paths={
+        {{{-12,-5},{-7,-9},{0,-11},{7,-9},{12,-5}},{{-8,0},{-4,-3},{0,-4},{4,-3},{8,0}},{{-4,5},{0,2},{4,5}},{{0,9},{0,10}}},
+        {{{-7,-11},{7,-11},{7,11},{0,5},{-7,11},{-7,-11}}},
+        {{{0,-13},{0,-9}},{{0,9},{0,13}},{{-13,0},{-9,0}},{{9,0},{13,0}},{{-9,-9},{-6,-6}},{{9,9},{6,6}},{{-9,9},{-6,6}},{{9,-9},{6,-6}},{{0,-6},{4,-4},{6,0},{4,4},{0,6},{-4,4},{-6,0},{-4,-4},{0,-6}}},
+        {{{3,-12},{-4,-10},{-9,-5},{-10,2},{-6,8},{1,11},{8,8},{11,3},{5,4},{0,1},{-2,-5},{3,-12}}},
+        {{{0,-13},{0,-2}},{{-6,-9},{-10,-5},{-11,2},{-7,8},{0,11},{7,8},{11,2},{10,-5},{6,-9}}},
+        {{{-12,-8},{12,-8}},{{-12,0},{12,0}},{{-12,8},{12,8}},{{-5,-12},{-5,-4}},{{5,-4},{5,4}},{{-3,4},{-3,12}}},
+        {{{-2,-11},{-12,-11},{-12,11},{-2,11}},{{-5,0},{12,0}},{{5,-7},{12,0},{5,7}}}
+    }
+    local function glyph(i,cx,cy)
+        local unit=math.min(w/720,h/360)
+        for _,path in ipairs(paths[i]) do
+            for j=2,#path do
+                local a,b=path[j-1],path[j]
+                local steps=math.max(1,math.ceil(math.max(math.abs(b[1]-a[1]),math.abs(b[2]-a[2]))*unit))
+                for k=0,steps do
+                    local t=k/steps
+                    local px=math.floor(X(cx)+(a[1]+(b[1]-a[1])*t)*unit)
+                    local py=math.floor(Y(cy)+(a[2]+(b[2]-a[2])*t)*unit)
+                    local thick=math.max(1,math.floor(unit*1.7))
+                    bb:paintRect(px,py,thick,thick,B)
+                end
+            end
+        end
+    end
+
+        for i=1,6 do local cx=60+(i-1)*120;local radius=math.floor(math.min(w/720,h/360)*34);bb:paintCircle(X(cx),Y(185),radius,B,math.max(1,math.floor(w/720*1.5)));glyph(i,cx,185) end
+        label("⌃",20,329,65,28,true)
+        local ok,battery=pcall(function() return Device:getPowerDevice():getCapacity() end)
+        label(os.date("%H:%M")..(ok and ("  ·  "..battery.."%") or ""),490,329,210,20,true)
+        rect(0,359,720,1);return
+    end
     local tabs={"≡","▣","▤","⚙","⚒","⌕","▥","☰"}
-    local names={"Kanso","Indice","Pagina","Opzioni","Strumenti","Cerca","Libreria","Menu"}
+    local names={"Kanso UI","Indice","Pagina","Opzioni","Strumenti","Cerca","Libreria","Menu"}
     for i=1,8 do
         local a=(i-1)*90
         label(tabs[i],a,19,90,25,true)
@@ -101,10 +140,10 @@ function Panel:paintTo(bb,x,y)
     for i=1,6 do
         local cx=222+(i-1)*65
         local radius=math.floor(math.min(w/720,h/360)*23)
-        bb:paintCircle(X(cx),Y(239),radius,BB.Color8(225),radius)
+        bb:paintCircle(X(cx),Y(239),radius,B,math.max(1,math.floor(w/720*1.5)))
         glyph(i,cx,239)
     end
-    rect(586,216,114,46,BB.Color8(225))
+    bb:paintBorder(X(586),Y(216),X(114)-X(0),Y(46)-Y(0),math.max(1,math.floor(w/720*1.5)),B)
     glyph(7,607,239)
     label("Esci",625,239,70,19,true)
     label("⌃",20,329,65,28,true)
@@ -130,6 +169,21 @@ function Panel:onPanelTap(_,ges)
     local y=ges.pos.y/self.dimen.h*360
     local r,owner=self.reader,self.owner
     local action
+    if self.home then
+        if y<94 then
+            local tab=math.min(7,math.floor(x/720*7)+1)
+            if tab==1 then return true end
+            if tab==3 then action=function() self.home:options() end
+            else local indexes={[2]=1,[4]=2,[5]=3,[6]=4,[7]=5};action=function() r.menu:onShowMenu(indexes[tab]) end end
+        elseif y>=120 and y<=250 then
+            local i=math.min(6,math.floor(x/120)+1)
+            local events={"ToggleWifi",nil,"ShowFlDialog","ToggleNightMode","RequestSuspend",nil}
+            if i==2 then action=function() self.home:options() end
+            elseif i==6 then action=function() self.home:options() end
+            elseif events[i] then action=function() r:handleEvent(Event:new(events[i])) end end
+        elseif y<300 then return true end
+        self:close();if action then local ok,err=pcall(action);if not ok then log.warn("Kanso UI panel",err) end end;return true
+    end
     if y<58 then
         local tab=math.min(8,math.floor(x/90)+1)
         if tab==1 then return true end

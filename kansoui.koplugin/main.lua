@@ -532,8 +532,7 @@ function Home:queue()
             self.cache[path]=ok and b or nil
             while trim() do end
         end
-        UI:setDirty(self,"full")
-        if #todo>0 then UI:scheduleIn(0.06,batch) end
+        if #todo>0 then UI:scheduleIn(0.06,batch) else UI:setDirty(self,"ui") end
     end
     if #todo>0 then UI:scheduleIn(0.03,batch) end
 end
@@ -605,7 +604,7 @@ end
 function Home:options()
     local function switch(k) S:saveSetting(k,not S:isTrue(k));self:refresh() end
     local function state(k) return S:isTrue(k) and "Sì" or "No" end
-    menu("Kanso UI · 0.2 Alpha 8",{
+    menu("Kanso UI · 0.2 Alpha 9",{
         {"Nome nel saluto…",function()
             local d
             d=require("ui/widget/inputdialog"):new{title="Il tuo nome",input=S:readSetting("kanso_name",""),
@@ -648,7 +647,7 @@ function Home:touch(g,hold)
             t[self.quote]=not t[self.quote] or nil;S:saveSetting("kanso_stars",t)
         else self:quoteNext() end
         UI:setDirty(self,"ui")
-    elseif y<145 then self:onBack()
+    elseif y<145 then self:showTopMenu()
     elseif y<445 then self:open(self.hero,hold or (x>=590 and y>340))
     elseif y<495 then
         if x>=340 and x<510 then
@@ -681,9 +680,14 @@ function Home:touch(g,hold)
 end
 function Home:onKansotap(_,g) safe(function() self:touch(g,false) end);return true end
 function Home:onKansohold(_,g) safe(function() self:touch(g,true) end);return true end
+function Home:showTopMenu()
+    if self.owner.readingPanel then return true end
+    local panel=require("kansoreaderpanel"):new{owner=self.owner,reader=self.fm,home=self}
+    self.owner.readingPanel=panel;UI:show(panel);return true
+end
 function Home:onKansoswipe(_,g)
     if g.direction=="south" then
-        return self:onBack()
+        return self:showTopMenu()
     end
     if g.direction=="west" or g.direction=="east" then
         local d=g.direction=="west" and 1 or -1
@@ -697,7 +701,7 @@ function Home:paintTo(bb,x,y)
     local ok,err=pcall(draw,self,bb,x,y)
     if not ok and not self.failed then
         self.failed=true;log.err("Kanso draw",err)
-        UI:nextTick(function() if not self.closed then UI:close(self);note("Errore di disegno di Kanso. Controlla crash.log.") end end)
+        UI:nextTick(function() if not self.closed then UI:close(self);note("Errore di disegno di Kanso UI. Controlla crash.log.") end end)
     end
 end
 return K
