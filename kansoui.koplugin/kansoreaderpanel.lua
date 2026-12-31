@@ -49,7 +49,23 @@ function Panel:paintTo(bb,x,y)
     if self.home then
         local tabs={"≡","▥","▤","⚙","⚒","⌕","☰"}
         local names={"Rapidi","File","Kanso UI","Opzioni","Strumenti","Cerca","Menu"}
-        for i=1,7 do label(tabs[i],(i-1)*720/7,34,720/7,32,true);label(names[i],(i-1)*720/7,72,720/7,16,true) end
+        local logo={"00007f8000","000001f000","0000090c00","0000450300","0006010180","00000100c0","0023810060","000c810030","1930810018","18619f8008","24c398e004","278c983004","4318980802","4030980402","c020980602","804399c201","8046bd6201","80c6996301","8086996101","80ff99ffff","808799e101","808799e101","8087dbe301","80c7ffe201","8040ff0201","4040990402","4020990402","4000990802","2000991004","20009b6004","1000de2008","18007c1018","0c00180830","0600180c60","03001806c0","0180180380","00c0180000","0030180000","000e180000","0001f80000"}
+        for i=1,7 do
+            if i==3 then
+                local size=math.max(1,math.min(X(38)-X(0),Y(52)-Y(0)))
+                local lx=X(2.5*720/7)-math.floor(size/2)
+                local ly=Y(34)-math.floor(size/2)
+                for yy=0,size-1 do
+                    local line=logo[math.floor(yy*40/size)+1]
+                    for xx=0,size-1 do
+                        local col=math.floor(xx*40/size)
+                        local n=tonumber(line:sub(math.floor(col/4)+1,math.floor(col/4)+1),16)
+                        if math.floor(n/2^(3-col%4))%2==1 then bb:paintRect(lx+xx,ly+yy,1,1,B) end
+                    end
+                end
+            else label(tabs[i],(i-1)*720/7,34,720/7,32,true) end
+            label(names[i],(i-1)*720/7,72,720/7,16,true)
+        end
         rect(0,94,720,1)
     -- Vector icons: no font glyph or external asset dependency.
     local paths={
