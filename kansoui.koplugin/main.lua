@@ -604,7 +604,7 @@ end
 function Home:options()
     local function switch(k) S:saveSetting(k,not S:isTrue(k));self:refresh() end
     local function state(k) return S:isTrue(k) and "Sì" or "No" end
-    menu("Kanso UI · 0.2 Alpha 9",{
+    menu("Kanso UI · 0.2 Alpha 10",{
         {"Nome nel saluto…",function()
             local d
             d=require("ui/widget/inputdialog"):new{title="Il tuo nome",input=S:readSetting("kanso_name",""),
@@ -681,9 +681,36 @@ end
 function Home:onKansotap(_,g) safe(function() self:touch(g,false) end);return true end
 function Home:onKansohold(_,g) safe(function() self:touch(g,true) end);return true end
 function Home:showTopMenu()
-    if self.owner.readingPanel then return true end
-    local panel=require("kansoreaderpanel"):new{owner=self.owner,reader=self.fm,home=self}
-    self.owner.readingPanel=panel;UI:show(panel);return true
+    local native=self.fm.menu
+    if not native or not native.onShowMenu then return true end
+    if native.menu_container then return true end
+    local home=self
+    safe(function()
+        if not native.tab_item_table then native:setUpdateItemTable() end
+        local original=native.tab_item_table
+        local tabs={}
+        for i,v in ipairs(original) do tabs[i]=v end
+        -- Keep the actual KOReader menu and its native tabs, replacing only
+        -- the third slot (insert it on installations without extra tabs).
+        local icon="kansoui.menu"
+        local dir=require("datastorage"):getDataDir().."/icons"
+        lfs.mkdir(dir)
+        local file=io.open(dir.."/"..icon..".svg","w")
+        if file then
+            file:write([=[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><g fill="none" stroke="#111" stroke-width="4" stroke-linecap="butt"><path d="M7 25 Q24 25 30 43 M12 18 Q32 19 36 43 M31 29 Q40 12 53 12 M36 43 Q42 23 58 20"/><path d="M5 48 Q32 38 59 48" stroke-width="3"/></g><circle cx="55" cy="56" r="3.5" fill="#777"/></svg>]=])
+            file:close()
+        end
+        local item={icon=icon,remember=false,callback=function()
+            native:onCloseFileManagerMenu()
+            home:options()
+        end}
+        if #tabs>=7 then tabs[3]=item else table.insert(tabs,math.min(3,#tabs+1),item) end
+        native.tab_item_table=tabs
+        local ok,err=pcall(native.onShowMenu,native,1)
+        native.tab_item_table=original
+        if not ok then error(err) end
+    end)
+    return true
 end
 function Home:onKansoswipe(_,g)
     if g.direction=="south" then
