@@ -20,6 +20,7 @@ local files={["/Libri"]={"Manga","Fumetti"},["/Libri/Manga"]={}}
 for i=10,1,-1 do table.insert(files["/Libri/Manga"],"Serie_"..i.."_Bao_2026.cbz") end
 package.loaded["libs/libkoreader-lfs"]={attributes=function(path)return files[path] and "directory" or "file" end,dir=function(path)local i=0;return function()i=i+1;return files[path][i] end end}
 G_reader_settings={kanso_text=true,kanso_root="/Libri",readSetting=function(s,k,d)return s[k] or d end,saveSetting=function(s,k,v)s[k]=v end,isTrue=function(s,k)return s[k]==true end}
+package.loaded["ui/event"]=class
 local K=dofile("kansoui.koplugin/main.lua")
 local fm={bookinfoit={getCached=function(_,p)if p=="test" then return {author="Test",author_source="verified",display_title="Scheda",comic_identity_url="verified"} end end}}
 K.ui=fm;K.path="kansoui.koplugin";fm.kansoui=K
@@ -38,3 +39,15 @@ K.onCloseDocument({ui={document={}},onSaveSettings=function()end});assert(K.home
 K.home:onCloseWidget();G_reader_settings.kanso_no_return=true
 K.onCloseDocument({ui={document={}},onSaveSettings=function()end});assert(not K.home)
 print("PASS Alpha 3 simulated series, cache, clock, suspend, resume, close and return")
+local D=require('kansodata')
+local native={onSwipeShowMenu=function() return 'native' end,onTapShowMenu=function()end,onPressMenu=function()end}
+local old=native.onSwipeShowMenu
+local reader=K:extend{ui={menu=native,document={}}}
+reader:installReaderMenus();assert(native.onSwipeShowMenu~=old)
+reader:closeKanso();assert(D.disabled and native.onSwipeShowMenu==old)
+reader:installReaderMenus();assert(native.onSwipeShowMenu==old)
+D.disabled=nil;reader:installReaderMenus();assert(native.onSwipeShowMenu~=old)
+reader:restoreReaderMenus();assert(native.onSwipeShowMenu==old)
+G_reader_settings.kanso_no_return=false
+K:onKansoHome();local cache=K.home.cache;K.home:onCloseWidget();K:onKansoHome();assert(K.home.cache==cache)
+print('PASS Alpha 12 native hooks and session cache')

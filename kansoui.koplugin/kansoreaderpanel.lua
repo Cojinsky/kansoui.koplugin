@@ -227,7 +227,7 @@ function Panel:onPanelTap(_,ges)
             local document=r.document
             local attempts=0
             local function restore()
-                if not document or r.document~=document or owner.readingPanel then return end
+                if require("kansodata").disabled or not document or r.document~=document or owner.readingPanel then return end
                 attempts=attempts+1
                 if UI:getTopmostVisibleWidget()==r then owner:showReadingPanel()
                 elseif attempts<1200 then UI:scheduleIn(0.25,restore) end

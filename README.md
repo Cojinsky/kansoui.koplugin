@@ -1,13 +1,13 @@
 # Kanso UI per KOReader
 
-Una Home in italiano per lettori e-ink. Mostra l’ultimo libro, le copertine e gli scaffali ricavati dalle cartelle della libreria. Il ramo `develop` contiene **0.2.0 Alpha 3** per i test. [Installazione, novità e collaudo](LEGGIMI_ALPHA3.txt).
+Una Home in italiano per lettori e-ink. Mostra l’ultimo libro, le copertine e gli scaffali ricavati dalle cartelle della libreria. Il ramo `develop` contiene **0.2.0 Alpha 12** per i test. [Installazione, novità e collaudo](ALPHA12_TEST.md).
 
 [Scarica la precedente Alpha 2](https://github.com/Cojinsky/kansoui.koplugin/releases/download/v0.2.0-alpha.2/kansoui.koplugin.zip) · [Versioni](https://github.com/Cojinsky/kansoui.koplugin/releases)
 
 ## Installazione
 
 1. Salva una copia delle impostazioni di KOReader e delle eventuali citazioni personalizzate.
-2. Per Alpha 3 scarica lo ZIP del ramo `develop` ed estrailo. Copia la cartella `kansoui.koplugin` in `koreader/plugins/`. Verifica che il file `koreader/plugins/kansoui.koplugin/main.lua` sia presente.
+2. Per Alpha 12 scarica lo ZIP del ramo `develop` ed estrailo. Copia la cartella `kansoui.koplugin` in `koreader/plugins/`. Verifica che il file `koreader/plugins/kansoui.koplugin/main.lua` sia presente.
 3. Riavvia KOReader. Dal gestore file apri **Strumenti → Kanso UI · Home**.
 4. In **Opzioni → Cartella degli scaffali** tieni premuta la cartella che contiene le sottocartelle della libreria. In **Nome nel saluto** puoi aggiungere il tuo nome.
 
@@ -19,7 +19,7 @@ Con [Storefront](https://github.com/ultimatejimmy/storefront.koplugin), associa 
 - Scorri sui nomi per cambiare scaffale o sulle copertine per sfogliare i titoli. **Vedi tutti** apre la cartella selezionata.
 - Tocca la citazione per cambiarla o il segnalibro per salvarla. Il file `citazioni.txt` accetta una frase per riga in UTF-8. Conservalo separatamente prima di un aggiornamento.
 - **RSS** richiede News Downloader di KOReader. **Trasferisci** rileva le integrazioni disponibili con Calibre, LocalSend e KindleFetch. I plugin di terze parti sono facoltativi e vanno installati a parte.
-- Scorri verso il basso per uscire. L’avvio automatico è disattivato inizialmente. Evita di attivare contemporaneamente più Home automatiche.
+- Usa Chiudi Kanso UI nelle opzioni per tornare a KOReader. L’avvio automatico è disattivato inizialmente. Evita di attivare contemporaneamente più Home automatiche.
 
 ## Pagine e stato del dispositivo
 

@@ -44,10 +44,10 @@ function K:init()
     self.ui.menu:registerToMainMenu(self)
     local returning=D.returnHome
     D.returnHome=nil
-    if returning or S:isTrue("kanso_auto") then
+    if not D.disabled and (returning or S:isTrue("kanso_auto")) then
         self.ui:registerPostInitCallback(function()
             UI:nextTick(function()
-                if require("apps/filemanager/filemanager").instance==self.ui and UI:getTopmostVisibleWidget()==self.ui then self:onKansoHome() end
+                if not D.disabled and require("apps/filemanager/filemanager").instance==self.ui and UI:getTopmostVisibleWidget()==self.ui then self:onKansoHome() end
             end)
         end)
     end
@@ -60,10 +60,10 @@ function K:onSaveSettings()
 end
 function K:onCloseDocument()
     self:onSaveSettings()
-    if not self.ui.document or S:isTrue("kanso_no_return") then return end
+    if D.disabled or not self.ui.document or S:isTrue("kanso_no_return") then return end
     D.returnHome=true
     UI:nextTick(function()
-        if not D.returnHome then return end
+        if D.disabled or not D.returnHome then return end
         D.returnHome=nil
         local fm=require("apps/filemanager/filemanager").instance
         if fm and fm.kansoui and UI:getTopmostVisibleWidget()==fm then fm.kansoui:onKansoHome() end
@@ -77,7 +77,9 @@ end
 function K:installReaderMenus()
     local native=self.ui.menu
     if not native or not native.onSwipeShowMenu then return end
+    if D.disabled or self.nativeHooks then return end
     local owner=self
+    self.nativeHooks={menu=native, values={onSwipeShowMenu=native.onSwipeShowMenu,onTapShowMenu=native.onTapShowMenu,onPressMenu=native.onPressMenu}}
     native.onSwipeShowMenu=function(n,ges)
         if ges and ges.direction=="south" then
             owner.ui:handleEvent(Event:new("HandledAsSwipe"))
@@ -92,6 +94,25 @@ function K:installReaderMenus()
     native.onPressMenu=function()
         owner:showReadingPanel()
         return true
+    end
+end
+function K:restoreReaderMenus()
+    local hooks=self.nativeHooks
+    if not hooks then return end
+    for _,key in ipairs({"onSwipeShowMenu","onTapShowMenu","onPressMenu"}) do
+        hooks.menu[key]=hooks.values[key]
+    end
+    self.nativeHooks=nil
+end
+function K:closeKanso()
+    D.disabled=true
+    D.returnHome=nil
+    if self.readingPanel then self.readingPanel:close() end
+    self:restoreReaderMenus()
+    if self.home then
+        local native=self.ui.menu
+        if native and native.onCloseMenu then native:onCloseMenu() end
+        UI:close(self.home)
     end
 end
 function K:returnToKanso()
@@ -116,11 +137,11 @@ function K:returnToKanso()
         end
     end,debug.traceback)
     if suspended then UI:setSuspendRepaints(false) end
-    UI:setDirty(nil,"full")
+    UI:setDirty(nil,"ui")
     if not ok then D.returnHome=nil;log.warn("Kanso return",err);note("Ritorno alla Home non riuscito.") end
 end
 function K:showReadingPanel()
-    if self.readingPanel or not self.ui.document then return true end
+    if D.disabled or self.readingPanel or not self.ui.document then return true end
     self:closeReaderMenus()
     local Panel=require("kansoreaderpanel")
     local panel=Panel:new{owner=self,reader=self.ui}
@@ -131,7 +152,7 @@ end
 function K:addToMainMenu(items)
     if self.ui.document then
         items.kansoui={text="Kanso UI · Lettura",sorting_hint="tools",callback=function()
-            UI:nextTick(function() self:showReadingPanel() end)
+            UI:nextTick(function() D.disabled=nil;self:installReaderMenus();self:showReadingPanel() end)
         end}
         return
     end
@@ -141,11 +162,11 @@ function K:addToMainMenu(items)
 end
 function K:onKansoHome()
     if self.ui.document or self.home then return end
+    D.disabled=nil
     safe(function()
         local w=Home:new{owner=self,fm=self.ui}
         self.home=w
         UI:show(w)
-        w:queue()
         w:startClock()
     end)
     return true
@@ -157,9 +178,11 @@ function Home:init()
         self.ges_events["Kanso"..g]={Range:new{ges=g,range=self.dimen}}
     end
     self.key_events={Back={{"Back"}},Next={{"RPgFwd"},{"LPgFwd"},{"PgFwd"}},Prev={{"RPgBack"},{"LPgBack"},{"PgBack"}}}
-    self.cache={}
-    self.coverAge={}
-    self.coverClock=0
+    D.coverCache=D.coverCache or {}
+    D.coverAge=D.coverAge or {}
+    self.cache=D.coverCache
+    self.coverAge=D.coverAge
+    self.coverClock=D.coverClock or 0
     self.quotes={}
     local f=io.open(self.owner.path.."/citazioni.txt","r")
     if f then
@@ -288,6 +311,7 @@ function Home:reload()
     local wanted=S:readSetting("kanso_shelf","Manga")
     self.tab=1
     for i,v in ipairs(self.shelves) do if v.name==wanted then self.tab=i end end
+    if self.hero and self.hero.kansoBook then self.hero.kansoBook.buffer:free();self.hero.kansoBook=nil end
     self.hero=nil
     local last=S:readSetting("lastfile")
     if exists(last,"file") then
@@ -443,9 +467,9 @@ function Home:countSeries(rev)
                 k,idx,done,unknown=k+1,1,0,false
             end
         end
-        if pending[k] then UI:scheduleIn(.04,step) else UI:setDirty(self,"ui") end
+        if pending[k] then UI:scheduleIn(.04,step) else self:backgroundDone(rev,"counts") end
     end
-    if #pending>0 then UI:scheduleIn(.03,step) end
+    if #pending>0 then UI:scheduleIn(.03,step) else self:backgroundDone(rev,"counts",true) end
 end
 function Home:selectTab(i)
     self.popup=nil
@@ -480,6 +504,15 @@ end
 function Home:refresh()
     if self.owner.home==self then UI:setDirty(self,"ui");self:queue() end
 end
+function Home:backgroundDone(rev,kind,unchanged)
+    if self.closed or rev~=self.rev then return end
+    self.pendingWork[kind]=nil
+    if not unchanged then self.backgroundChanged=true end
+    if not next(self.pendingWork) and self.backgroundChanged then
+        self.backgroundChanged=false
+        if UI:getTopmostVisibleWidget()==self then UI:setDirty(self,"ui") end
+    end
+end
 function Home:queue()
     self.rev=(self.rev or 0)+1
     local rev=self.rev
@@ -494,10 +527,13 @@ function Home:queue()
     end
     add(self.hero)
     for _,v in ipairs(self.visible) do add(v.cover or v) end
+    self.pendingWork={counts=true,covers=true}
+    self.backgroundChanged=false
     self:countSeries(rev)
     -- Retain a bounded working set across tabs; never evict visible covers.
     self.coverAge=self.coverAge or {}
     self.coverClock=(self.coverClock or 0)+1
+    D.coverClock=self.coverClock
     for path in pairs(keep) do self.coverAge[path]=self.coverClock end
     local function trim()
         local count,oldest,age=0,nil,math.huge
@@ -514,7 +550,7 @@ function Home:queue()
         end
     end
     while trim() do end
-    if S:isTrue("kanso_text") then return end
+    if S:isTrue("kanso_text") then self:backgroundDone(rev,"covers",true);return end
     local function batch()
         if self.closed or rev~=self.rev then return end
         local path=table.remove(todo,1)
@@ -532,17 +568,16 @@ function Home:queue()
             self.cache[path]=ok and b or nil
             while trim() do end
         end
-        if #todo>0 then UI:scheduleIn(0.06,batch) else UI:setDirty(self,"ui") end
+        if #todo>0 then UI:scheduleIn(0.06,batch) else self:backgroundDone(rev,"covers") end
     end
-    if #todo>0 then UI:scheduleIn(0.03,batch) end
+    if #todo>0 then UI:scheduleIn(0.03,batch) else self:backgroundDone(rev,"covers",true) end
 end
 function Home:onCloseWidget()
     self.closed=true
     if self.clockTick then UI:unschedule(self.clockTick);self.clockTick=nil end
     self.owner.home=nil
-    for _,b in pairs(self.cache) do if b then b:free() end end
-    self.cache={}
-    UI:setDirty(nil,"full")
+    if self.hero and self.hero.kansoBook then self.hero.kansoBook.buffer:free();self.hero.kansoBook=nil end
+    UI:setDirty(nil,"ui")
 end
 function Home:onBack()
     if self.popup then self:leaveSeries() else UI:close(self) end
@@ -570,8 +605,16 @@ function Home:open(v,info)
         local bit=self.fm.bookinfoit
         if bit and bit.open then bit:open(v.path) else self.fm.bookinfo:show(v.path) end
     else
-        self:onBack()
-        require("apps/reader/readerui"):showReader(v.path)
+        local suspended=false
+        local ok,err=xpcall(function()
+            if UI.setSuspendRepaints and UI.getSuspendRepaints and not UI:getSuspendRepaints() then
+                UI:setSuspendRepaints(true,3);suspended=true
+            end
+            UI:close(self)
+            require("apps/reader/readerui"):showReader(v.path)
+        end,debug.traceback)
+        if suspended then UI:setSuspendRepaints(false) end
+        if not ok then error(err) end
     end
 end
 function Home:rss()
@@ -632,16 +675,16 @@ function Home:optionRows()
         {"Ordina scaffali…",function() self:sortShelves() end},
         {"Aggiorna scaffali",function()
             for _,b in pairs(self.cache) do if b then b:free() end end
-            self.cache={};self.coverAge={};self:reload()
+            self.cache={};self.coverAge={};D.coverCache=self.cache;D.coverAge=self.coverAge;self:reload()
         end},
-        {"Torna a KOReader",function() self:onBack() end},
+        {"Chiudi Kanso UI",function() self.owner:closeKanso() end},
         {"Dopo comandi rapidi · "..((S:readSetting("kanso_quick_return") == false) and "Lettura" or "Menu"),function() S:saveSetting("kanso_quick_return",(S:readSetting("kanso_quick_return") == false));S:flush() end},
     }
 end
 function Home:options()
     local rows=self:optionRows()
     rows[#rows+1]={"Chiudi",function() end}
-    menu("Kanso UI · 0.2 Alpha 11",rows)
+    menu("Kanso UI · 0.2 Alpha 12",rows)
 end
 function Home:touch(g,hold)
     local x,y=g.pos.x*720/self.dimen.w,g.pos.y*930/self.dimen.h
