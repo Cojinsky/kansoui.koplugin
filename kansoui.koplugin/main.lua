@@ -605,7 +605,7 @@ end
 function Home:options()
     local function switch(k) S:saveSetting(k,not S:isTrue(k));self:refresh() end
     local function state(k) return S:isTrue(k) and "Sì" or "No" end
-    menu("Kanso UI · 0.2 Alpha 7",{
+    menu("Kanso UI · 0.2 Alpha 8",{
         {"Nome nel saluto…",function()
             local d
             d=require("ui/widget/inputdialog"):new{title="Il tuo nome",input=S:readSetting("kanso_name",""),

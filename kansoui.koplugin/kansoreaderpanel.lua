@@ -27,7 +27,9 @@ function Panel:init()
     self.percent=math.max(0,math.min(1,(self.page and self.total and self.total>0 and self.page/self.total) or tonumber(r.doc_settings:readSetting("percent_finished")) or 0))
     local success,img=pcall(function() return r.document:getCoverPageImage() end)
     if success and img then
-        local good,scaled=pcall(function() return img:scale(math.floor(self.dimen.w*.19),math.floor(self.dimen.h*.57)) end)
+        local good,scaled=pcall(function() local iw,ih=img:getWidth(),img:getHeight()
+            local ratio=math.min(self.dimen.w*.19/iw,self.dimen.h*.57/ih)
+            return img:scale(math.max(1,math.floor(iw*ratio)),math.max(1,math.floor(ih*ratio))) end)
         if good then self.cover=scaled end
     end
 end
@@ -51,20 +53,60 @@ function Panel:paintTo(bb,x,y)
         label(names[i],a,43,90,12,true)
     end
     rect(0,58,720,1)
-    if self.cover then bb:blitFrom(self.cover,X(20),Y(74),0,0,self.cover:getWidth(),self.cover:getHeight())
+    if self.cover then bb:blitFrom(self.cover,X(20)+math.floor((X(137)-X(0)-self.cover:getWidth())/2),Y(74)+math.floor((Y(205)-Y(0)-self.cover:getHeight())/2),0,0,self.cover:getWidth(),self.cover:getHeight())
     else rect(20,74,137,205,BB.Color8(230));label("KANSO",20,165,137,18,true) end
-    label(self.title,190,92,510,24)
+    local title=Text:new{text=self.title,face=Font:getFace("cfont",math.max(9,math.floor(22*w/720/(Screen:scaleBySize(100)/100))))}
+    local titleWidth=title:getSize().w;title:free()
+    if titleWidth>X(510)-X(0) then
+        local first,second="",""
+        for word in self.title:gmatch("%S+") do
+            local candidate=first=="" and word or first.." "..word
+            local test=Text:new{text=candidate,face=Font:getFace("cfont",math.max(9,math.floor(22*w/720/(Screen:scaleBySize(100)/100))))}
+            local fits=test:getSize().w<=X(510)-X(0);test:free()
+            if second=="" and fits then first=candidate else second=second=="" and word or second.." "..word end
+        end
+        label(first,190,83,510,22);label(second,190,108,510,22)
+    else label(self.title,190,95,510,22) end
     label(self.author,190,132,510,18)
     local pages=self.page and self.total and ("Pagina "..self.page.."/"..self.total.." · ") or ""
     label(pages..math.floor(self.percent*100+.5).."%",190,166,510,18)
     rect(190,193,350,8,BB.Color8(210))
     if self.percent>0 then rect(190,193,350*self.percent,8,B) end
-    local icons={"Wi-Fi","Segnal.","Luce","Notte","Sleep","Regola","Home"}
-    for i,v in ipairs(icons) do
-        local a=190+(i-1)*73
-        bb:paintCircle(X(a+32),Y(239),math.floor(w*.039),BB.Color8(225),math.floor(w*.039))
-        label(v,a,239,64,13,true)
+    -- Vector icons: no font glyph or external asset dependency.
+    local paths={
+        {{{-12,-5},{-7,-9},{0,-11},{7,-9},{12,-5}},{{-8,0},{-4,-3},{0,-4},{4,-3},{8,0}},{{-4,5},{0,2},{4,5}},{{0,9},{0,10}}},
+        {{{-7,-11},{7,-11},{7,11},{0,5},{-7,11},{-7,-11}}},
+        {{{0,-13},{0,-9}},{{0,9},{0,13}},{{-13,0},{-9,0}},{{9,0},{13,0}},{{-9,-9},{-6,-6}},{{9,9},{6,6}},{{-9,9},{-6,6}},{{9,-9},{6,-6}},{{0,-6},{4,-4},{6,0},{4,4},{0,6},{-4,4},{-6,0},{-4,-4},{0,-6}}},
+        {{{3,-12},{-4,-10},{-9,-5},{-10,2},{-6,8},{1,11},{8,8},{11,3},{5,4},{0,1},{-2,-5},{3,-12}}},
+        {{{0,-13},{0,-2}},{{-6,-9},{-10,-5},{-11,2},{-7,8},{0,11},{7,8},{11,2},{10,-5},{6,-9}}},
+        {{{-12,-8},{12,-8}},{{-12,0},{12,0}},{{-12,8},{12,8}},{{-5,-12},{-5,-4}},{{5,-4},{5,4}},{{-3,4},{-3,12}}},
+        {{{-2,-11},{-12,-11},{-12,11},{-2,11}},{{-5,0},{12,0}},{{5,-7},{12,0},{5,7}}}
+    }
+    local function glyph(i,cx,cy)
+        local unit=math.min(w/720,h/360)
+        for _,path in ipairs(paths[i]) do
+            for j=2,#path do
+                local a,b=path[j-1],path[j]
+                local steps=math.max(1,math.ceil(math.max(math.abs(b[1]-a[1]),math.abs(b[2]-a[2]))*unit))
+                for k=0,steps do
+                    local t=k/steps
+                    local px=math.floor(X(cx)+(a[1]+(b[1]-a[1])*t)*unit)
+                    local py=math.floor(Y(cy)+(a[2]+(b[2]-a[2])*t)*unit)
+                    local thick=math.max(1,math.floor(unit*1.7))
+                    bb:paintRect(px,py,thick,thick,B)
+                end
+            end
+        end
     end
+    for i=1,6 do
+        local cx=222+(i-1)*65
+        local radius=math.floor(math.min(w/720,h/360)*23)
+        bb:paintCircle(X(cx),Y(239),radius,BB.Color8(225),radius)
+        glyph(i,cx,239)
+    end
+    rect(586,216,114,46,BB.Color8(225))
+    glyph(7,607,239)
+    label("Esci",625,239,70,19,true)
     label("⌃",20,329,65,28,true)
     local ok,battery=pcall(function() return Device:getPowerDevice():getCapacity() end)
     label(os.date("%H:%M")..(ok and ("  ·  "..battery.."%") or ""),490,329,210,20,true)
@@ -97,7 +139,7 @@ function Panel:onPanelTap(_,ges)
             action=function() r.menu:onShowMenu(index) end
         end
     elseif y>=210 and y<=275 and x>=190 then
-        local i=math.floor((x-190)/73)+1
+        local i=x>=586 and 7 or math.floor((x-190)/65)+1
         local events={"ToggleWifi","ToggleBookmark","ShowFlDialog","ToggleNightMode","RequestSuspend","ShowConfigMenu"}
         if i==7 then action=function() owner:returnToKanso() end
         elseif events[i] then action=function() r:handleEvent(Event:new(events[i])) end end
