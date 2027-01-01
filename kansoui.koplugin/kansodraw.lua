@@ -510,15 +510,16 @@ return function(self,bb,x,y)
         local tw=720/7
         box(0,0,tw,58)
         sliders(tw/2,29)
-        local topPaths={
-            {{-13,-15,13,-15,13,15,-13,15,-13,-15},{-13,0,13,0},{-3,-8,3,-8},{-3,8,3,8}},
-            {{-15,12,-15,-9,0,-3,15,-9,15,12,0,17,-15,12},{0,-3,0,17}},
-            {{-5,-16,5,-16,7,-10,13,-10,16,-3,12,2,14,9,7,14,0,11,-7,14,-14,9,-12,2,-16,-3,-13,-10,-7,-10,-5,-16}},
-            {{-14,15,12,-11,15,-15,6,-14,2,-7,-3,-4,-14,8,-14,15},{-14,-14,14,14}},
-            {{-12,-12,0,-16,10,-10,13,0,7,10,-5,12,-13,5,-12,-12},{8,9,19,20}},
-            {{-17,-12,17,-12},{-17,0,17,0},{-17,12,17,12}}
-        }
-        for i,paths in ipairs(topPaths) do for _,pts in ipairs(paths) do path((i+.5)*tw,29,pts) end end
+        local Icon=require("ui/widget/iconwidget")
+        local nativeIcons={"appbar.filebrowser","kansoui.menu","appbar.settings","appbar.tools","appbar.search","appbar.menu"}
+        for i,name in ipairs(nativeIcons) do
+            local args={icon=name,width=round(38*scale),height=round(38*scale),alpha=true}
+            if name=="kansoui.menu" then args.file=self.owner.path.."/kansoui.menu.svg" end
+            local widget=Icon:new(args)
+            local dim=widget:getSize()
+            widget:paintTo(bb,X((i+.5)*tw)-floor(dim.w/2),Y(29)-floor(dim.h/2))
+            widget:free()
+        end
         line(tw,58,720,58,B)
         local names={"Wi-Fi","Segnalibri","Luminosità","Modalità notte","Alimentazione","Impostazioni"}
         for i,name in ipairs(names) do

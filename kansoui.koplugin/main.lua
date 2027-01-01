@@ -551,7 +551,7 @@ end
 function Home:refresh(clean)
     if self.owner.home==self then
         self.cleanRevision=clean and ((self.rev or 0)+1) or nil
-        UI:setDirty(self,clean and "flashui" or "ui")
+        if clean then self:doubleRefresh() else UI:setDirty(self,"ui") end
         self:queue()
     end
 end
@@ -726,10 +726,19 @@ function Home:showLibrary()
     self.libraryIndex=lib.index(self.items)
     self:page(1)
 end
+function Home:doubleRefresh()
+    self.flashSequence=(self.flashSequence or 0)+1
+    local seq=self.flashSequence
+    UI:setDirty(self,"flashui")
+    UI:scheduleIn(.35,function()
+        if self.closed or self.flashSequence~=seq or self.sleeping or UI:getTopmostVisibleWidget()~=self then return end
+        UI:setDirty(self,"flashui")
+    end)
+end
 function Home:refreshPanel()
     self.touchRegions={}
     self.panelPainted=nil
-    UI:setDirty(self,"flashui")
+    self:doubleRefresh()
 end
 function Home:closeDockPanel()
     local panel=self.dockPanel
@@ -1142,7 +1151,7 @@ function Home:quickTouch(x,y)
         elseif i==5 then self:showDockPanel(6,"Alimentazione",{{"Sospendi",function() self.fm:handleEvent(Event:new("RequestSuspend")) end}})
         elseif i==6 then self:options()
         else local ev=({[1]="ToggleWifi",[3]="ShowFlDialog",[4]="ToggleNightMode"})[i];if ev then safe(function() self.fm:handleEvent(Event:new(ev)) end) end end
-        UI:setDirty(self,"ui",self.dimen)
+        self:doubleRefresh()
     end
     return true
 end

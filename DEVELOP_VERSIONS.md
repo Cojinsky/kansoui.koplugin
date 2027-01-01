@@ -4,7 +4,8 @@ Le versioni precedenti sono snapshot storici, non tutte stabili. Alpha 14 ha cau
 
 | Versione | Note | Snapshot |
 |---|---|---|
-| 19.8.6 | [README](docs/develop/alpha-19.8.6.md) | [develop](https://github.com/Cojinsky/kansoui.koplugin/tree/develop) |
+| 19.8.7 | [README](docs/develop/alpha-19.8.7.md) | [develop](https://github.com/Cojinsky/kansoui.koplugin/tree/develop) |
+| 19.8.6 | [README](docs/develop/alpha-19.8.6.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/5881bc2dcd6ed03f14f8888a98bb57bc77831f26.zip) |
 | 19.8.5 | [README](docs/develop/alpha-19.8.5.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/321c0a09ad81e4810b57101f1e00198e4719265d.zip) |
 | 19.8.4 | [README](docs/develop/alpha-19.8.4.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/a74469845442c836b46247e0825f040acc08b79d.zip) |
 | 19.8.3 | [README](docs/develop/alpha-19.8.3.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/5ccbe6408f09bec3e63d604372920fa56db76bc3.zip) |
