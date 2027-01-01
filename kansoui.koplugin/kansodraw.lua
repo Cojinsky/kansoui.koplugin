@@ -1,3 +1,5 @@
+local L=require("kanso_i18n")
+local T=L.t
 -- SPDX-License-Identifier: GPL-3.0-only
 local BB=require("ffi/blitbuffer")
 local Font=require("ui/font")
@@ -219,8 +221,8 @@ return function(self,bb,x,y)
     end
     rect(0,0,720,930,W)
     if self.library then
-        label("Libreria",25,35,670,32)
-        label(#self.items.." documenti · "..self.num.." / "..self.pages,25,78,670,18,"cfont")
+        label(T("Libreria"),25,35,670,32)
+        label(#self.items.." "..T("documenti").." · "..self.num.." / "..self.pages,25,78,670,18,"cfont")
         for i,v in ipairs(self.visible) do
             local u=30+230*((i-1)%3)
             local top=110+350*floor((i-1)/3)
@@ -258,7 +260,7 @@ return function(self,bb,x,y)
     local days={"Dom","Lun","Mar","Mer","Gio","Ven","Sab"}
     local months={"gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","dic"}
     -- Reserve the corners for the Kindle sleep overlay.
-    label((self.sleeping and "" or os.date("%H:%M").."    ")..days[now.wday].." "..now.day.." "..months[now.month],94,21,254,19)
+    label((self.sleeping and "" or os.date("%H:%M").."    ")..T(days[now.wday]).." "..now.day.." "..T(months[now.month]),94,21,254,19)
     local function limit(n) return math.max(0,math.min(100,round(n))) end
     local ok,light=pcall(function()
         local pd=Device:getPowerDevice()
@@ -301,7 +303,7 @@ return function(self,bb,x,y)
     rect(22,41,676,1)
     local greeting=now.hour<6 and "Buonanotte" or now.hour<18 and "Buongiorno" or "Buonasera"
     local who=G_reader_settings:readSetting("kanso_name","")
-    label(who~="" and greeting..", "..who or greeting,23,82,465,37)
+    label(who~="" and T(greeting)..", "..who or T(greeting),23,82,465,37)
     rect(504,64,191,53);rect(501,61,191,53,W);box(501,61,191,53)
     local l,r=split("«"..self.quote:gsub("è","È"):gsub("à","À"):gsub("ì","Ì"):gsub("ò","Ò"):gsub("ù","Ù"):gsub("é","É").."»")
     label(l:upper(),506,r=="" and 86 or 76,181,12,"tfont",true)
@@ -311,7 +313,7 @@ return function(self,bb,x,y)
     local fav=G_reader_settings:readSetting("kanso_stars",{})[self.quote]
     rect(667,108,17,18,fav and B or W);box(667,108,17,18);rect(669,124,13,3,W)
     line(667,126,675,120,B);line(675,120,683,126,B)
-    label("C O N T I N U A   A   L E G G E R E",23,138,322,17,"tfont")
+    label(T("C O N T I N U A   A   L E G G E R E"),23,138,322,17,"tfont")
     rect(344,139,353,1)
     local h=self.hero
     if h then
@@ -329,7 +331,7 @@ return function(self,bb,x,y)
             lines[#lines+1]=line
             for i,v in ipairs(lines) do label(v,332,169+(i-1)*25,365,23) end
         else label(heading,332,205,365,43) end
-        label(h.author or "Autore non indicato",334,252,360,24,"NotoSerif-Italic.ttf")
+        label(h.author or T("Autore non indicato"),334,252,360,24,"NotoSerif-Italic.ttf")
         box(335,284,286,16)
         local ratio=h.r or 0
         rect(337,286,282*ratio,12)
@@ -337,17 +339,17 @@ return function(self,bb,x,y)
         label(h.line1,335,h.line2 and 320 or 334,355,19)
         label(h.line2,335,345,355,19)
         rect(335,368,243,50)
-        label("Riprendi  ›",335,392,243,25,serif,true,W)
+        label(T("Riprendi  ›"),335,392,243,25,serif,true,W)
         bb:paintCircle(X(636),Y(393),round(17*scale),B,math.max(1,round(3*scale)))
         label("i",611,392,50,21,serif,true)
     else
         hit("browseRoot",213,334,294,57)
-        label("La tua prossima lettura",30,234,660,33,serif,true)
-        label("Apri un libro per ritrovarlo qui.",30,286,660,19,"cfont",true)
-        rect(213,334,294,57);label("Apri la libreria",213,362,294,22,serif,true,W)
+        label(T("La tua prossima lettura"),30,234,660,33,serif,true)
+        label(T("Apri un libro per ritrovarlo qui."),30,286,660,19,"cfont",true)
+        rect(213,334,294,57);label(T("Apri la libreria"),213,362,294,22,serif,true,W)
     end
     rect(22,446,676,1)
-    label("I miei scaffali",23,471,314,30)
+    label(T("I miei scaffali"),23,471,314,30)
     if self.pages>1 then
         if self.num>1 then
             line(375,461,364,471,B);line(364,471,375,481,B)
@@ -357,7 +359,7 @@ return function(self,bb,x,y)
             line(475,461,486,471,B);line(486,471,475,481,B)
         end
     end
-    label("Vedi tutti  ›",515,471,181,19,serif,true)
+    label(T("Vedi tutti  ›"),515,471,181,19,serif,true)
     hit("browse",515,447,181,48)
     if self.num>1 then hit("prev",340,447,55,48) end
     if self.num<self.pages then hit("next",455,447,55,48) end
@@ -395,7 +397,7 @@ return function(self,bb,x,y)
         local u=22+inset+(i%cols)*tw
         local v=497+row*44
         if sel then rect(u,v,tw,43) else box(u,v,tw,43) end
-        label(N==0 and "Libreria" or self.shelves[j].name,u+4,v+21,tw-8,18,serif,true,sel and W or B)
+        label(N==0 and T("Libreria") or self.shelves[j].name,u+4,v+21,tw-8,18,serif,true,sel and W or B)
         if N>0 then shelfHit(u,v-2,tw,row==0 and extra>0 and 44 or 55,j) end
     end
     local function seriesCard(v,u,top,height)
@@ -424,7 +426,7 @@ return function(self,bb,x,y)
         local title1,title2=split(require("kansolibrary").seriesTitle(v.title))
         label(title1,u+4,top+height+(title2=="" and 22 or 12),148,16,serif,true)
         if title2~="" then label(title2,u+4,top+height+33,148,15,serif,true) end
-        label(badge.."  ·  Serie  ›",u,top+height+(title2=="" and 44 or 54),156,13,"cfont",true)
+        label(badge.."  ·  "..T("Serie").."  ›",u,top+height+(title2=="" and 44 or 54),156,13,"cfont",true)
     end
     for i,v in ipairs(self.visible) do
         hit("book",26+(i-1)*170,555+extra,156,275-extra,i)
@@ -435,10 +437,10 @@ return function(self,bb,x,y)
             local width=round(156*(211-extra)/211)
             image(v,u+(156-width)/2,555+extra,width,211-extra,false)
             label(v.title,u,786,156,17,serif,true)
-            label(v.dir and "Cartella  ›" or v.r and pct(v.r) or "Da iniziare",u,814,156,15,"cfont",true)
+            label(v.dir and T("Cartella  ›") or v.r and pct(v.r) or T("Da iniziare"),u,814,156,15,"cfont",true)
         end
     end
-    if #self.visible==0 then label(self.ok and "Nessun libro in questa cartella" or "Cartella non accessibile",25,680+extra/2,670,20,"cfont",true) end
+    if #self.visible==0 then label(self.ok and T("Nessun libro in questa cartella") or T("Cartella non accessibile"),25,680+extra/2,670,20,"cfont",true) end
     end
     rect(22,835,676,2);rect(22,841,676,1)
     local dock=require("kansolibrary").dock()
@@ -453,7 +455,7 @@ return function(self,bb,x,y)
         for _,path in ipairs(icons[id]) do
             for j=1,#path-2,2 do line(u+dw/2+path[j],879+path[j+1],u+dw/2+path[j+2],879+path[j+3],col) end
         end
-        label(s.name,u+2,911,dw-4,math.min(16,16*dw/120),serif,true,col)
+        label(T(s.name),u+2,911,dw-4,math.min(16,16*dw/120),serif,true,col)
     end
     local panel=self.dockPanel
     if panel then
@@ -468,10 +470,10 @@ return function(self,bb,x,y)
         for _,path in ipairs(icons[panel.id]) do
             for j=1,#path-2,2 do line(u+30+path[j],v+40+path[j+1],u+30+path[j+2],v+40+path[j+3],B) end
         end
-        label(panel.title,u+55,v+40,w-155,22,"cfont")
-        label("× Chiudi",u+w-95,v+40,85,17,"cfont",true)
+        label(L.row(panel.title),u+55,v+40,w-155,22,"cfont")
+        label(T("× Chiudi"),u+w-95,v+40,85,17,"cfont",true)
         if panel.ordering then
-            label("Salva",u+w-185,v+40,85,17,"cfont",true)
+            label(T("Salva"),u+w-185,v+40,85,17,"cfont",true)
             hit("orderSave",u+w-190,v+15,90,50)
         end
         hit("panelClose",u+w-100,v+15,100,50)
@@ -479,7 +481,7 @@ return function(self,bb,x,y)
         for i,row in ipairs(panel.rows) do
             local top=v+68+(i-1)*layout.row
             if panel.dropdown==i then rect(u+1,top,w-2,layout.row,BB.Color8(220)) end
-            label(row[1],u+24,top+layout.row/2,w-(panel.ordering and 170 or 80),19,"cfont")
+            label(L.row(row[1]),u+24,top+layout.row/2,w-(panel.ordering and 170 or 80),19,"cfont")
             if panel.ordering then
                 label("↑",u+w-125,top+layout.row/2,48,24,"cfont",true)
                 label("↓",u+w-65,top+layout.row/2,48,24,"cfont",true)
@@ -502,7 +504,7 @@ return function(self,bb,x,y)
                 local top=menu.y+(j-1)*menu.row
                 if j>1 then rect(menu.x+8,top,menu.w-16,1,BB.Color8(150)) end
                 if option[1]==choice.current then label("✓",menu.x+8,top+menu.row/2,30,20,"cfont",true) end
-                label(option[2],menu.x+40,top+menu.row/2,menu.w-48,19,"cfont")
+                label(T(option[2]),menu.x+40,top+menu.row/2,menu.w-48,19,"cfont")
                 hit("dropdownChoice",menu.x,top,menu.w,menu.row,j)
             end
         end
@@ -516,9 +518,9 @@ return function(self,bb,x,y)
         box(u,v,w,h)
         label(p.group.title,u+21,v+32,w-100,25,serif)
         local total=#p.group.volumes
-        local summary=total==1 and "1 volume" or total.." volumi"
+        local summary=total==1 and "1 "..T("volume") or total.." "..T("volumi")
         if type(p.group.finished)=="number" then
-            summary=summary.."   ·   "..p.group.finished.."/"..total.." completati"
+            summary=summary.."   ·   "..p.group.finished.."/"..total.." "..T("completati")
         end
         label(summary,u+21,v+63,w-100,16,"cfont")
         local cx,cy=u+w-36,v+37
@@ -532,7 +534,7 @@ return function(self,bb,x,y)
             label(cell.title,x0+4,y0+cell.h-14,cell.w-8,16,serif,true,W)
         end
         local baseline=v+h-37
-        label("Pagina "..p.page.." di "..p.pages,u+148,baseline,w-296,17,"cfont",true)
+        label(T("Pagina").." "..p.page.." "..T("di").." "..p.pages,u+148,baseline,w-296,17,"cfont",true)
         if p.pages>1 then
             for side=0,1 do
                 local enabled=side==0 and p.page>1 or side==1 and p.page<p.pages

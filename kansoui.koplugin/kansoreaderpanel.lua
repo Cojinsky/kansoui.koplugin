@@ -1,3 +1,5 @@
+local L=require("kanso_i18n")
+local T=L.t
 -- SPDX-License-Identifier: GPL-3.0-only
 local Device=require("device")
 local Screen=Device.screen
@@ -66,7 +68,7 @@ function Panel:paintTo(bb,x,y)
                     end
                 end
             else label(tabs[i],(i-1)*720/7,34,720/7,32,true) end
-            label(names[i],(i-1)*720/7,72,720/7,16,true)
+            label(T(names[i]),(i-1)*720/7,72,720/7,16,true)
         end
         rect(0,94,720,1)
     -- Vector icons: no font glyph or external asset dependency.
@@ -107,7 +109,7 @@ function Panel:paintTo(bb,x,y)
     for i=1,8 do
         local a=(i-1)*90
         label(tabs[i],a,19,90,25,true)
-        label(names[i],a,43,90,12,true)
+        label(T(names[i]),a,43,90,12,true)
     end
     rect(0,58,720,1)
     if self.cover then bb:blitFrom(self.cover,X(20)+math.floor((X(137)-X(0)-self.cover:getWidth())/2),Y(74)+math.floor((Y(205)-Y(0)-self.cover:getHeight())/2),0,0,self.cover:getWidth(),self.cover:getHeight())
@@ -125,7 +127,7 @@ function Panel:paintTo(bb,x,y)
         label(first,190,83,510,22);label(second,190,108,510,22)
     else label(self.title,190,95,510,22) end
     label(self.author,190,132,510,18)
-    local pages=self.page and self.total and ("Pagina "..self.page.."/"..self.total.." · ") or ""
+    local pages=self.page and self.total and (T("Pagina").." "..self.page.."/"..self.total.." · ") or ""
     label(pages..math.floor(self.percent*100+.5).."%",190,166,510,18)
     rect(190,193,350,8,BB.Color8(210))
     if self.percent>0 then rect(190,193,350*self.percent,8,B) end
@@ -170,7 +172,7 @@ function Panel:paintTo(bb,x,y)
     end
     bb:paintBorder(X(586),Y(216),X(114)-X(0),Y(46)-Y(0),math.max(1,math.floor(w/720*1.5)),B)
     glyph(7,607,239)
-    label("Esci",625,239,70,19,true)
+    label(T("Esci"),625,239,70,19,true)
     label("⌃",20,329,65,28,true)
     local ok,battery=pcall(function() return Device:getPowerDevice():getCapacity() end)
     label(os.date("%H:%M")..(ok and ("  ·  "..battery.."%") or ""),490,329,210,20,true)

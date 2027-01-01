@@ -1,3 +1,5 @@
+local L=require("kanso_i18n")
+local T=L.t
 -- SPDX-License-Identifier: GPL-3.0-only
 local Device=require("device")
 local Screen=Device.screen
@@ -16,7 +18,7 @@ local draw=require("kansodraw")
 local S=G_reader_settings
 local K=Widget:extend{name="kansoui",is_doc_only=false}
 local Home=Input:extend{covers_fullscreen=true,stop_events_propagation=true}
-local function note(s) UI:show(Info:new{text=s}) end
+local function note(s) UI:show(Info:new{text=T(s)}) end
 local function safe(f)
     local ok,e=pcall(f)
     if not ok then log.warn("Kanso",e); note("Operazione non disponibile. Controlla il plugin o il file selezionato.") end
@@ -761,11 +763,12 @@ function Home:optionRows()
     local function state(k) return S:isTrue(k) and "Sì" or "No" end
     return {
         {"Chiudi Kanso UI",function() self.owner:closeKanso() end},
+        require("kansuchoice").row("Lingua",S:readSetting("kanso_language","it")=="en" and "English" or "Italiano",{{"Italiano","Italiano"},{"English","English"}},function(value) S:saveSetting("kanso_language",value=="English" and "en" or "it") end),
         {"Nome nel saluto…",function()
             local d
-            d=require("ui/widget/inputdialog"):new{title="Il tuo nome",input=S:readSetting("kanso_name",""),
-                buttons={{{text="Annulla",callback=function() UI:close(d) end},
-                    {text="Salva",callback=function()
+            d=require("ui/widget/inputdialog"):new{title=T("Il tuo nome"),input=S:readSetting("kanso_name",""),
+                buttons={{{text=T("Annulla"),callback=function() UI:close(d) end},
+                    {text=T("Salva"),callback=function()
                         local name=d:getInputText()
                         if name:find("%S") then S:saveSetting("kanso_name",name) end
                         UI:close(d);self:refresh()
@@ -950,18 +953,18 @@ function Home:showTopMenu()
         end
         for _,v in ipairs(original) do if type(v)=="table" and v.icon~="kansoui.menu" then tabs[#tabs+1]=copyItem(v) end end
         -- Use native tab content, not a callback opening a floating dialog.
-        local quick={icon="appbar.settings",text="Rapidi"}
+        local quick={icon="appbar.settings",text=T("Rapidi")}
         local events={"ToggleWifi","ShowFlDialog","ToggleNightMode","RequestSuspend"}
         local names={"Wi-Fi","Luminosità","Modalità notte","Sospendi"}
         for i,event in ipairs(events) do
             local ev=event
-            quick[#quick+1]={text=names[i],callback=function() home.fm:handleEvent(Event:new(ev)) end}
+            quick[#quick+1]={text=T(names[i]),callback=function() home.fm:handleEvent(Event:new(ev)) end}
         end
         local item={icon="kansoui.menu",text="Kanso UI"}
         for i,row in ipairs(home:optionRows()) do
             local idx=i
             local closing=row[1]=="Chiudi Kanso UI"
-            item[#item+1]={text_func=function() return home:optionRows()[idx][1] end,
+            item[#item+1]={text_func=function() return L.row(home:optionRows()[idx][1]) end,
                 keep_menu_open=true,callback=function(m)
                     if closing then UI:nextTick(function() if not home.closed then safe(row[2]) end end);return end
                     local current=home:optionRows()[idx]

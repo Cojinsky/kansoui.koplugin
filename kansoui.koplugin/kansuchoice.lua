@@ -1,3 +1,5 @@
+local L=require("kanso_i18n")
+local T=L.t
 -- Shared single-choice rows for Kanso menus. No navigation on selection.
 local M={}
 function M.row(title,current,options,set)
@@ -9,13 +11,13 @@ function M.show(UI,Dialog,choice,onSelect)
     rows={}
     for _,option in ipairs(choice.options) do
         local value,label=option[1],option[2]
-        rows[#rows+1]={{text=(value==choice.current and "●  " or "○  ")..label,callback=function()
+        rows[#rows+1]={{text=(value==choice.current and "●  " or "○  ")..T(label),callback=function()
             UI:close(dialog)
             onSelect(value)
         end}}
     end
-    rows[#rows+1]={{text="Annulla",callback=function() UI:close(dialog) end}}
-    dialog=Dialog:new{title=choice.title,buttons=rows}
+    rows[#rows+1]={{text=T("Annulla"),callback=function() UI:close(dialog) end}}
+    dialog=Dialog:new{title=T(choice.title),buttons=rows}
     UI:show(dialog)
 end
 return M
