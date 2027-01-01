@@ -229,8 +229,21 @@ return function(self,bb,x,y)
             label(r,u,top+280,210,16,serif,true)
             hit("book",u,top,210,300,i)
         end
-        label("‹",25,817,100,30,serif,true);hit("prev",25,790,100,55)
-        label("›",595,817,100,30,serif,true);hit("next",595,790,100,55)
+        label("‹",12,817,40,30,serif,true);hit("prev",12,790,40,45)
+        label("›",668,817,40,30,serif,true);hit("next",668,790,40,45)
+        local alphabet="#ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+        local step=616/#alphabet
+        local active=self.visible[1] and require("kansolibrary").initial(self.visible[1].title)
+        for i=1,#alphabet do
+            local letter=alphabet:sub(i,i)
+            local u=52+(i-1)*step
+            local enabled=self.libraryIndex and self.libraryIndex[letter]
+            label(letter,u,817,step,15,"cfont",true,enabled and B or BB.Color8(185))
+            if enabled then
+                hit("alphabet",u,790,step,45,letter)
+                if active==letter then rect(u+3,829,step-6,2,B) end
+            end
+        end
     else
     local now=os.date("*t")
     local days={"Dom","Lun","Mar","Mer","Gio","Ven","Sab"}

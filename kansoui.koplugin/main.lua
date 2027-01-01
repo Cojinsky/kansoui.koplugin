@@ -693,7 +693,10 @@ end
 function Home:showLibrary()
     self.popup=nil
     self.library=true
-    self.items=require("kansolibrary").collect(D,lfs,self.root)
+    local lib=require("kansolibrary")
+    self.items=lib.collect(D,lfs,self.root)
+    for _,v in ipairs(self.items) do self:loadBook(v) end
+    self.libraryIndex=lib.index(self.items)
     self:page(1)
 end
 function Home:closeDockPanel()
@@ -826,6 +829,9 @@ function Home:touch(g,hold)
     elseif action=="hero" or action=="info" then self:open(self.hero,hold or action=="info")
     elseif action=="browse" then self:browse(self.folder)
     elseif action=="browseRoot" then self:browse(self.root)
+    elseif action=="alphabet" then
+        local first=self.library and self.libraryIndex and self.libraryIndex[i]
+        if first then self:page(math.floor((first-1)/6)+1) end
     elseif action=="prev" then self:onPrev()
     elseif action=="next" then self:onNext()
     elseif action=="shelf" then if i~=self.tab then self:selectTab(i) end

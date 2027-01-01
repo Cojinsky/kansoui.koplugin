@@ -20,6 +20,24 @@ function M.collect(D,lfs,root)
     table.sort(out,function(a,b) return a.name:lower()<b.name:lower() end)
     return out
 end
+function M.initial(title)
+    local s=(title or ""):gsub("^%s+","")
+    local accents={["À"]="A",["Á"]="A",["à"]="A",["á"]="A",["È"]="E",["É"]="E",["è"]="E",["é"]="E",["Ì"]="I",["ì"]="I",["Ò"]="O",["ò"]="O",["Ù"]="U",["ù"]="U"}
+    return accents[s:sub(1,2)] or s:sub(1,1):upper():match("[A-Z]") or "#"
+end
+function M.index(items)
+    local function key(v) return M.initial(v.title or v.name) end
+    table.sort(items,function(a,b)
+        local x,y=key(a),key(b)
+        if x~=y then return x<y end
+        local t,u=(a.title or a.name):lower(),(b.title or b.name):lower()
+        if t==u then return a.path<b.path end
+        return t<u
+    end)
+    local first={}
+    for i,v in ipairs(items) do local k=key(v);if not first[k] then first[k]=i end end
+    return first
+end
 function M.dock()
     local names={"Home","Libreria","RSS","Trasferisci","Statistiche","Opzioni"}
     local order=G_reader_settings:readSetting("kanso_dock_order",{1,2,3,4,5,6})
