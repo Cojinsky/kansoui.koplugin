@@ -310,21 +310,24 @@ local function sortShelves(shelves,path)
     end)
 end
 
+function Home:showOrder(title,rows,save)
+    local parent=self.dockPanel
+    local panel={id=6,title=title,rows=rows,parent=parent,ordering=true,save=save}
+    self.dockPanel=panel
+    UI:setDirty(self,"flashui",self.dimen)
+end
 function Home:sortShelves()
     if #self.shelves<2 then return note("Servono almeno due scaffali da riordinare.") end
     local rows,root={},self.root
-    for i,shelf in ipairs(self.shelves) do rows[i]={text=shelf.name} end
-    UI:show(require("ui/widget/sortwidget"):new{
-        title="Ordina scaffali",item_table=rows,
-        callback=function()
-            local orders=S:readSetting("kanso_shelf_orders",{})
-            local names={}
-            for i,row in ipairs(rows) do names[i]=row.text end
-            orders[root]=names
-            S:saveSetting("kanso_shelf_orders",orders)
-            if not self.closed and self.root==root then self:reload() end
-        end,
-    })
+    for i,shelf in ipairs(self.shelves) do rows[i]={shelf.name} end
+    self:showOrder("Ordina scaffali",rows,function()
+        local orders=S:readSetting("kanso_shelf_orders",{})
+        local names={}
+        for i,row in ipairs(rows) do names[i]=row[1] end
+        orders[root]=names
+        S:saveSetting("kanso_shelf_orders",orders);S:flush()
+        if not self.closed and self.root==root then self:reload() end
+    end)
 end
 
 function Home:reload()
@@ -704,7 +707,8 @@ function Home:showLibrary()
     self:page(1)
 end
 function Home:closeDockPanel()
-    self.dockPanel=nil
+    local panel=self.dockPanel
+    self.dockPanel=panel and panel.parent or nil
     UI:setDirty(self,"flashui",self.dimen)
 end
 function Home:showDockPanel(id,title,rows)
@@ -724,8 +728,7 @@ function Home:rss()
     self:showDockPanel(3,"RSS · Notizie",{
         {"Leggi gli articoli scaricati",function() self:browse(rss.download_dir) end},
         {"Aggiorna i feed",function() require("ui/network/manager"):runWhenOnline(function() rss:loadConfigAndProcessFeedsWithUI() end) end},
-        {"Gestisci le fonti",function() require("ui/trapper"):wrap(function() rss:viewFeedList() end) end},
-        {"Chiudi",function() end}})
+        {"Gestisci le fonti",function() require("ui/trapper"):wrap(function() rss:viewFeedList() end) end}})
 end
 function Home:transfer()
     local rows={{"Apri la cartella dei libri",function() self:browse(self.root) end}}
@@ -757,6 +760,7 @@ function Home:optionRows()
     local function switch(k) S:saveSetting(k,not S:isTrue(k));S:flush();if k=="kanso_text" then self:refresh() end end
     local function state(k) return S:isTrue(k) and "Sì" or "No" end
     return {
+        {"Chiudi Kanso UI",function() self.owner:closeKanso() end},
         {"Nome nel saluto…",function()
             local d
             d=require("ui/widget/inputdialog"):new{title="Il tuo nome",input=S:readSetting("kanso_name",""),
@@ -788,24 +792,22 @@ function Home:optionRows()
         {"Ordina Dock…",function()
             local rows={}
             local lib=require("kansolibrary")
-            for i,v in ipairs(lib.dock()) do if v.id~=1 then rows[#rows+1]={text=v.name,id=v.id} end end
-            UI:show(require("ui/widget/sortwidget"):new{title="Ordina Dock",item_table=rows,callback=function()
+            for i,v in ipairs(lib.dock()) do if v.id~=1 then rows[#rows+1]={v.name,id=v.id} end end
+            self:showOrder("Ordina Dock",rows,function()
                 local order={1};for _,v in ipairs(rows) do order[#order+1]=v.id end
                 S:saveSetting("kanso_dock_order",order);S:flush();self:refresh(true)
-            end})
+            end)
         end},
         {"Aggiorna scaffali",function()
             for _,b in pairs(self.cache) do if b then b:free() end end
             self.cache={};self.coverAge={};D.coverCache=self.cache;D.coverAge=self.coverAge;require("kansocovercache").clear();self:reload()
         end},
-        {"Chiudi Kanso UI",function() self.owner:closeKanso() end},
         require("kansuchoice").row("Dopo comandi rapidi",S:readSetting("kanso_quick_return")==false and "Lettura" or "Menu",
             {{"Lettura","Lettura"},{"Menu","Menu"}},function(value) S:saveSetting("kanso_quick_return",value=="Menu") end),
     }
 end
 function Home:options()
     local rows=self:optionRows()
-    rows[#rows+1]={"Chiudi",function() end}
     local ok,meta=pcall(dofile,self.owner.path.."/_meta.lua")
     local version=ok and type(meta)=="table" and meta.version or "versione non disponibile"
     self:showDockPanel(6,"Opzioni · "..version,rows)
@@ -821,18 +823,43 @@ function Home:touch(g,hold)
     local action,i=region.action,region.index
     if self.dockPanel then
         if action=="panelClose" then self:closeDockPanel();return end
+        if action=="orderUp" or action=="orderDown" then
+            local panel=self.dockPanel
+            local j=i+(action=="orderUp" and -1 or 1)
+            if panel.ordering and panel.rows[j] then
+                panel.rows[i],panel.rows[j]=panel.rows[j],panel.rows[i]
+                UI:setDirty(self,"flashui",self.dimen)
+            end
+            return
+        end
+        if action=="orderSave" then
+            local panel=self.dockPanel
+            self:closeDockPanel()
+            safe(panel.save)
+            self.dockPanel=panel.parent
+            UI:setDirty(self,"flashui",self.dimen)
+            return
+        end
         if action=="panelRow" then
-            local row=self.dockPanel.rows[i]
+            local panel=self.dockPanel
+            local row=panel.rows[i]
+            if panel.ordering then return end
             if row and row.choice then
-                local panel=self.dockPanel
-                self:chooseOption(row,function()
-                    if self.dockPanel==panel then
+                local choice=row.choice
+                local rows={}
+                for _,option in ipairs(choice.options) do
+                    local value,label=option[1],option[2]
+                    rows[#rows+1]={(value==choice.current and "●  " or "○  ")..label,function()
+                        choice.set(value);S:flush()
                         panel.rows=self:optionRows()
-                        panel.rows[#panel.rows+1]={"Chiudi",function() end}
-                        UI:setDirty(self,"flashui",self.dimen)
-                    end
-                end)
+                    end}
+                end
+                self.dockPanel={id=panel.id,title=choice.title,rows=rows,parent=panel}
+                UI:setDirty(self,"flashui",self.dimen)
                 return
+            end
+            if panel.id==6 and row and (row[1]=="Ordina Dock…" or row[1]=="Ordina scaffali…") then
+                safe(row[2]);return
             end
             self:closeDockPanel()
             if row then safe(row[2]) end

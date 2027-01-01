@@ -467,12 +467,23 @@ return function(self,bb,x,y)
         end
         label(panel.title,u+55,v+40,w-155,22,"cfont")
         label("× Chiudi",u+w-95,v+40,85,17,"cfont",true)
+        if panel.ordering then
+            label("Salva",u+w-185,v+40,85,17,"cfont",true)
+            hit("orderSave",u+w-190,v+15,90,50)
+        end
         hit("panelClose",u+w-100,v+15,100,50)
         rect(u+16,v+67,w-32,1,BB.Color8(140))
         for i,row in ipairs(panel.rows) do
             local top=v+68+(i-1)*layout.row
-            label(row[1],u+24,top+layout.row/2,w-80,19,"cfont")
-            label(row.choice and "⌄" or "›",u+w-42,top+layout.row/2,24,24,"cfont",true)
+            label(row[1],u+24,top+layout.row/2,w-(panel.ordering and 170 or 80),19,"cfont")
+            if panel.ordering then
+                label("↑",u+w-125,top+layout.row/2,48,24,"cfont",true)
+                label("↓",u+w-65,top+layout.row/2,48,24,"cfont",true)
+                hit("orderUp",u+w-135,top,60,layout.row,i)
+                hit("orderDown",u+w-75,top,65,layout.row,i)
+            else
+                label(row.choice and "⌄" or "›",u+w-42,top+layout.row/2,24,24,"cfont",true)
+            end
             rect(u+16,top+layout.row,w-32,1,BB.Color8(195))
             hit("panelRow",u,top,w,layout.row,i)
         end
