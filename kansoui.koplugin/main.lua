@@ -525,6 +525,7 @@ function Home:page(n)
             else
                 self:loadBook(v)
             end
+            if self.library then v.title=require("kansolibrary").cleanTitle(v.title or v.name) end
             self.visible[j]=v
         end
     end

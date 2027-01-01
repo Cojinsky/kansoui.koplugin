@@ -20,8 +20,26 @@ function M.collect(D,lfs,root)
     table.sort(out,function(a,b) return a.name:lower()<b.name:lower() end)
     return out
 end
+-- Strip decorative prefixes only; preserve accented letters and numeric titles.
+function M.cleanTitle(title)
+    local original=title or ""
+    local s=original
+    while #s>0 do
+        local c=s:sub(1,1)
+        if c:match("[%s%p]") then s=s:sub(2)
+        else
+            local prefix
+            for _,p in ipairs({"ø","Ø","★","☆","•","·","–","—","«","»","“","”","✓","✔","✖","🔖","📚","📖"}) do
+                if s:sub(1,#p)==p then prefix=p;break end
+            end
+            if not prefix then break end
+            s=s:sub(#prefix+1)
+        end
+    end
+    return s~="" and s or original
+end
 function M.initial(title)
-    local s=(title or ""):gsub("^%s+","")
+    local s=M.cleanTitle(title)
     local accents={["À"]="A",["Á"]="A",["à"]="A",["á"]="A",["È"]="E",["É"]="E",["è"]="E",["é"]="E",["Ì"]="I",["ì"]="I",["Ò"]="O",["ò"]="O",["Ù"]="U",["ù"]="U"}
     return accents[s:sub(1,2)] or s:sub(1,1):upper():match("[A-Z]") or "#"
 end
@@ -30,7 +48,7 @@ function M.index(items)
     table.sort(items,function(a,b)
         local x,y=key(a),key(b)
         if x~=y then return x<y end
-        local t,u=(a.title or a.name):lower(),(b.title or b.name):lower()
+        local t,u=M.cleanTitle(a.title or a.name):lower(),M.cleanTitle(b.title or b.name):lower()
         if t==u then return a.path<b.path end
         return t<u
     end)
