@@ -1138,14 +1138,14 @@ function Home:showTopMenu(tabIcon)
     return true
 end
 function Home:quickTouch(x,y)
-    if y>=245 or (y>=180 and x<100) then self.topQuick=nil;self:refreshPanel();return true end
+    if y>=215 or (y>=160 and x<100) then self.topQuick=nil;self:refreshPanel();return true end
     if y<58 then
         local i=math.min(7,math.floor(x/ (720/7))+1)
         if i==1 then return true elseif i==3 then self:options();return true end
         local tabs={[2]="appbar.filebrowser",[4]="appbar.settings",[5]="appbar.tools",[6]="appbar.search",[7]="appbar.menu"}
         return self:showTopMenu(tabs[i])
     end
-    if y>=65 and y<180 then
+    if y>=60 and y<160 then
         local i=math.min(6,math.floor(x/120)+1)
         if i==2 then note("I segnalibri sono disponibili durante la lettura.")
         elseif i==5 then self:showDockPanel(6,"Alimentazione",{{"Sospendi",function() self.fm:handleEvent(Event:new("RequestSuspend")) end}})

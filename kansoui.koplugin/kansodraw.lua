@@ -484,7 +484,7 @@ return function(self,bb,x,y)
         label(T(s.name),u+2,911,dw-4,math.min(16,16*dw/120),serif,true,col)
     end
     if self.topQuick and not self.dockPanel then
-        rect(0,0,720,245,W)
+        rect(0,0,720,215,W)
         local function circle(cx,cy,r,col)
             for yy=-r,r do local dx=math.sqrt(r*r-yy*yy);rect(cx-dx,cy+yy,2*dx+1,1,col) end
         end
@@ -524,15 +524,15 @@ return function(self,bb,x,y)
         local names={"Wi-Fi","Segnalibri","Luminosità","Modalità notte","Alimentazione","Impostazioni"}
         for i,name in ipairs(names) do
             local cx=(i-.5)*120
-            circle(cx,106,35,BB.Color8(232));glyph(i,cx,106)
-            local title=T(name);local size=16
+            circle(cx,99,28,BB.Color8(232));glyph(i,cx,99)
+            local title=T(name);local size=14
             while measure(title,size)>114 and size>11 do size=size-1 end
-            label(title,cx-58,155,116,size,"cfont",true)
+            label(title,cx-58,139,116,size,"cfont",true)
         end
-        path(48,213,{-13,7,0,-6,13,7})
+        path(48,185,{-13,7,0,-6,13,7})
         local battery=Device:hasBattery() and tostring(Device:getPowerDevice():getCapacity()).."%" or ""
-        label(os.date("%H:%M").."  ·  "..battery,450,215,250,18,"cfont",true)
-        line(0,244,720,244,B)
+        label(os.date("%H:%M").."  ·  "..battery,450,185,250,16,"cfont",true)
+        line(0,214,720,214,B)
         return
     end
     local panel=self.dockPanel
