@@ -423,7 +423,7 @@ return function(self,bb,x,y)
         local title1,title2=split(require("kansolibrary").seriesTitle(v.title))
         label(title1,u+4,top+height+(title2=="" and 22 or 12),148,16,serif,true)
         if title2~="" then label(title2,u+4,top+height+33,148,15,serif,true) end
-        label(badge.."  ·  Serie  ›",u,823,156,13,"cfont",true)
+        label(badge.."  ·  Serie  ›",u,top+height+(title2=="" and 44 or 54),156,13,"cfont",true)
     end
     for i,v in ipairs(self.visible) do
         hit("book",26+(i-1)*170,555+extra,156,275-extra,i)
