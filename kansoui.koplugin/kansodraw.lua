@@ -242,7 +242,24 @@ return function(self,bb,x,y)
         box(u,v,w,h)
     end
     rect(0,0,720,930,W)
-    if self.library then
+    if self.historyView then
+        label(T("Cronologia").." ("..#self.items..")",25,35,670,28)
+        for i,v in ipairs(self.visible) do
+            local u=20+230*((i-1)%3)
+            local top=65+240*floor((i-1)/3)
+            image(v,u+48,top,134,170,false)
+            local progress,pages,ratio=require("kansoprogress").describe(v)
+            if ratio then rect(u+135,top,47,24,B);label(math.floor(ratio*100).."%",u+135,top+17,47,13,"cfont",true,W) end
+            local total=pages and pages:match("/ (%d+)")
+            if total then rect(u+50,top+145,65,23,W);box(u+50,top+145,65,23);label(total.." p.",u+50,top+162,65,13,"cfont",true) end
+            label(v.title,u,top+192,210,17,serif,true)
+            label(v.author or "",u,top+215,210,14,"cfont",true)
+            hit("book",u,top,210,230,i)
+        end
+        label("‹",12,817,60,30,serif,true);hit("prev",12,790,60,45)
+        label(T("Pagina").." "..self.num.." / "..self.pages,90,817,540,19,"cfont",true)
+        label("›",648,817,60,30,serif,true);hit("next",648,790,60,45)
+    elseif self.library then
         label(T("Libreria"),25,35,430,32)
         box(470,12,225,47)
         label(T("Gestione cartelle"),475,35,215,17,"cfont",true)
@@ -475,7 +492,7 @@ return function(self,bb,x,y)
         local u=(i-1)*dw
         local id=s.id
         hit("dock",u,854,dw,76,id-1)
-        local selected=(self.dockPanel and self.dockPanel.id==id) or (not self.dockPanel and ((self.library and id==2) or (not self.library and id==1)))
+        local selected=(self.dockPanel and self.dockPanel.id==id) or (not self.dockPanel and ((self.historyView and id==7) or (self.library and not self.historyView and id==2) or (not self.library and id==1)))
         local col=selected and W or B
         if selected then rect(u,854,dw,76) else box(u,854,dw,76) end
         if id==7 then require("kansoicons").draw(bb,X(u+dw/2),Y(879),scale,8,false,selected) else

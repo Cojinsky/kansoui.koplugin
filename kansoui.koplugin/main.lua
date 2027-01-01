@@ -341,6 +341,7 @@ end
 function Home:reload()
     self.dockPanel=nil
     self.library=nil
+    self.historyView=nil
     self:updateWifi()
     local path=S:readSetting("kanso_root") or S:readSetting("home_dir")
     if not S:readSetting("kanso_root") and exists("/mnt/us/libri","directory") and (not path or path=="/mnt/us" or path=="/mnt/us/documents") then path="/mnt/us/libri" end
@@ -527,7 +528,7 @@ function Home:selectTab(i)
     self:page(1)
 end
 function Home:page(n)
-    local per=self.library and 6 or 4
+    local per=self.historyView and 9 or (self.library and 6 or 4)
     self.pages=math.max(1,math.ceil(#self.items/per))
     self.num=(n-1)%self.pages+1
     self.visible={}
@@ -591,6 +592,10 @@ function Home:queue()
         for _,cell in ipairs(self.popup.cells) do add(cell.book) end
     end
     for _,v in ipairs(self.visible) do add(v.cover or v) end
+    if self.historyView then
+        local nextPage=self.num%self.pages+1
+        for i=(nextPage-1)*9+1,math.min(nextPage*9,#self.items) do add(self.items[i]) end
+    end
     -- Start counts only after visible cover extraction completes.
     -- Retain a bounded working set across tabs; never evict visible covers.
     self.coverAge=self.coverAge or {}
@@ -618,6 +623,7 @@ function Home:queue()
             self:backgroundPaint(rev,"covers")
         end
         self:countSeries(rev)
+        if self.historyView then return end
         -- Warm at most one additional volume per idle shelf, without repainting.
         if self.popup then return end
         local candidate
@@ -718,7 +724,21 @@ function Home:open(v,info)
         end)
     end
 end
+function Home:showHistory()
+    self.dockPanel=nil;self.popup=nil;self.library=true;self.historyView=true
+    self.items={};self.libraryIndex=nil
+    local seen={}
+    for _,entry in ipairs(require("readhistory").hist or {}) do
+        local path=entry.file
+        if path and not seen[path] and exists(path,"file") then
+            seen[path]=true
+            self.items[#self.items+1]={path=path,name=path:match("[^/]+$")}
+        end
+    end
+    self:page(1)
+end
 function Home:showLibrary()
+    self.historyView=nil
     -- Kanso UI first: all library entry points share this integrated view.
     self.dockPanel=nil
     self.popup=nil
@@ -1055,7 +1075,7 @@ function Home:touch(g,hold)
         elseif i==4 then
             self:statsPanel()
         elseif i==6 then
-            if self.fm.history and self.fm.history.onShowHist then self.fm.history:onShowHist() else note("Cronologia non disponibile.") end
+            self:showHistory()
         else self:options() end
     end
 end

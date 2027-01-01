@@ -1,6 +1,6 @@
 # Kanso UI per KOReader
 
-Una Home in italiano per lettori e-ink. Mostra l’ultimo libro, le copertine e gli scaffali ricavati dalle cartelle della libreria. Il ramo `develop` contiene **0.2.0 Alpha 19.8.10** per i test. [Storico delle versioni develop](DEVELOP_VERSIONS.md).
+Una Home in italiano per lettori e-ink. Mostra l’ultimo libro, le copertine e gli scaffali ricavati dalle cartelle della libreria. Il ramo `develop` contiene **0.2.0 Alpha 19.8.11** per i test. [Storico delle versioni develop](DEVELOP_VERSIONS.md).
 
 [Scarica la precedente Alpha 2](https://github.com/Cojinsky/kansoui.koplugin/releases/download/v0.2.0-alpha.2/kansoui.koplugin.zip) · [Versioni](https://github.com/Cojinsky/kansoui.koplugin/releases)
 
