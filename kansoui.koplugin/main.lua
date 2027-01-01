@@ -349,6 +349,9 @@ function Home:reload()
     end
     self.root=path
     self.shelves=D.list(lfs,path,true)
+    local seen={}
+    for _,v in ipairs(self.shelves) do seen[v.path]=true end
+    for _,p in ipairs(S:readSetting("kanso_extra_roots",{})) do if p~=path and not seen[p] and exists(p,"directory") then self.shelves[#self.shelves+1]={path=p,name=p:match("[^/]+$"),dir=true};seen[p]=true end end
     sortShelves(self.shelves,path)
     local wanted=S:readSetting("kanso_shelf","Manga")
     self.tab=1
@@ -713,6 +716,11 @@ function Home:showLibrary()
     self.library=true
     local lib=require("kansolibrary")
     self.items=lib.collect(D,lfs,self.root)
+    local seen={}
+    for _,v in ipairs(self.items) do seen[v.path]=true end
+    for _,path in ipairs(S:readSetting("kanso_extra_roots",{})) do
+        if exists(path,"directory") then for _,v in ipairs(lib.collect(D,lfs,path)) do if not seen[v.path] then self.items[#self.items+1]=v;seen[v.path]=true end end end
+    end
     for _,v in ipairs(self.items) do self:loadBook(v) end
     self.libraryIndex=lib.index(self.items)
     self:page(1)
@@ -767,25 +775,80 @@ function Home:chooseOption(row,after)
         if after then after() end
     end)
 end
-function Home:folderPanel(path,page,parent)
+function Home:folderRefresh(parent,library)
+    self:reload()
+    if library then self:showLibrary() end
+    self.dockPanel=parent
+    UI:setDirty(self,"flashui",self.dimen)
+end
+function Home:folderInput(title,value,callback)
+    local dialog
+    dialog=require("ui/widget/inputdialog"):new{title=T(title),input=value or "",buttons={{{text=T("Annulla"),callback=function() UI:close(dialog) end},{text=T("Salva"),callback=function()
+        local name=dialog:getInputText()
+        UI:close(dialog)
+        if name=="" or name=="." or name==".." or name:find("/",1,true) or name:find("%c") or name:match("^%.") then note("Nome cartella non valido");return end
+        safe(function() callback(name) end)
+    end}}}}
+    UI:show(dialog);dialog:onShowKeyboard()
+end
+function Home:folderPanel(path,page,parent,mode)
     parent=parent or self.dockPanel
-    if not exists(path,"directory") then return end
+    mode=mode or "root"
+    local library=self.library
+    if not exists(path,"directory") then note("Cartella non accessibile");return end
     local dirs=D.list(lfs,path,true)
-    local count=math.max(1,math.ceil(#dirs/8))
+    local count=math.max(1,math.ceil(#dirs/7))
     page=math.max(1,math.min(page or 1,count))
-    local rows={{path,function() end}}
+    local rows={{path,function() end,raw=true}}
     local up=path:gsub("/+$",""):match("^(.*)/[^/]+$")
-    if up then if up=="" then up="/" end;rows[#rows+1]={"Cartella superiore",function() self:folderPanel(up,1,parent) end} end
-    for i=(page-1)*8+1,math.min(page*8,#dirs) do
-        local name=dirs[i].name
-        local target=path:gsub("/+$","").."/"..name
-        rows[#rows+1]={name,function() self:folderPanel(target,1,parent) end,raw=true}
+    if up and path~="/mnt/us" then if up=="" then up="/" end;rows[#rows+1]={"Cartella superiore",function() self:folderPanel(up,1,parent,mode) end} end
+    for i=(page-1)*7+1,math.min(page*7,#dirs) do
+        local v=dirs[i]
+        local target=v.path
+        rows[#rows+1]={v.name,function() self:folderPanel(target,1,parent,mode) end,raw=true}
     end
-    if page>1 then rows[#rows+1]={"Pagina precedente",function() self:folderPanel(path,page-1,parent) end} end
-    if page<count then rows[#rows+1]={"Pagina successiva",function() self:folderPanel(path,page+1,parent) end} end
-    self.dockPanel=Nav.child(parent,{id=6,title="Cartella degli scaffali",rows=rows,folder=true,save=function()
-        if exists(path,"directory") then S:saveSetting("kanso_root",path);S:flush();self:reload() end
+    if page>1 then rows[#rows+1]={"Pagina precedente",function() self:folderPanel(path,page-1,parent,mode) end} end
+    if page<count then rows[#rows+1]={"Pagina successiva",function() self:folderPanel(path,page+1,parent,mode) end} end
+    self.dockPanel=Nav.child(parent,{id=library and 2 or 6,title=mode=="add" and "Aggiungi cartella" or "Cartella degli scaffali",rows=rows,folder=true,save=function()
+        if not exists(path,"directory") then note("Cartella non accessibile");return end
+        if mode=="add" then
+            local extra=S:readSetting("kanso_extra_roots",{})
+            if path==self.root then return end
+            for _,p in ipairs(extra) do if p==path then return end end
+            extra[#extra+1]=path;S:saveSetting("kanso_extra_roots",extra)
+        else S:saveSetting("kanso_root",path) end
+        S:flush();self:folderRefresh(parent,library)
     end})
+    UI:setDirty(self,"flashui",self.dimen)
+end
+function Home:manageFolders()
+    local parent=self.dockPanel
+    local library=self.library
+    local rows={{"Cartella principale: "..self.root,function() self:folderPanel(self.root,1,self.dockPanel) end,raw=true},
+        {"Crea cartella",function() self:folderInput("Crea cartella","",function(name)
+            local target=self.root:gsub("/+$","").."/"..name
+            if lfs.attributes(target) or not lfs.mkdir(target) then note("Impossibile creare la cartella");return end
+            self:folderRefresh(parent,library);self:manageFolders()
+        end) end},
+        {"Aggiungi cartella",function() self:folderPanel(self.root,1,self.dockPanel,"add") end},
+        {"Ordina scaffali",function() self:sortShelves() end},
+        {"Rimuovi cartella aggiuntiva",function()
+            local current=self.dockPanel
+            local list={}
+            for _,p in ipairs(S:readSetting("kanso_extra_roots",{})) do
+                local path=p
+                list[#list+1]={path,function()
+                    local extra={}
+                    for _,v in ipairs(S:readSetting("kanso_extra_roots",{})) do if v~=path then extra[#extra+1]=v end end
+                    S:saveSetting("kanso_extra_roots",extra);S:flush()
+                    self:folderRefresh(parent,library);self:manageFolders()
+                end,raw=true}
+            end
+            if #list==0 then note("Nessuna cartella aggiuntiva");return end
+            self.dockPanel=Nav.child(current,{id=2,title="Rimuovi cartella aggiuntiva",rows=list,folder=true})
+            UI:setDirty(self,"flashui",self.dimen)
+        end}}
+    self.dockPanel=Nav.child(parent,{id=2,title="Gestione cartelle",rows=rows,folder=true})
     UI:setDirty(self,"flashui",self.dimen)
 end
 function Home:quoteSearch()
@@ -820,7 +883,7 @@ function Home:optionRows()
     return {
         {"Chiudi Kanso UI",function() self.owner:closeKanso() end},
         require("kansuchoice").row("Lingua",S:readSetting("kanso_language","it")=="en" and "English" or "Italiano",{{"Italiano","Italiano"},{"English","English"}},function(value) S:saveSetting("kanso_language",value=="English" and "en" or "it") end),
-        {"Nome nel saluto…",function()
+        {"Nome nel saluto",function()
             local d
             d=require("ui/widget/inputdialog"):new{title=T("Il tuo nome"),input=S:readSetting("kanso_name",""),
                 buttons={{{text=T("Annulla"),callback=function() UI:close(d) end},
@@ -831,7 +894,7 @@ function Home:optionRows()
                     end}}}}
             UI:show(d);d:onShowKeyboard()
         end},
-        {"Cartella degli scaffali…",function() self:folderPanel(self.root) end},
+        {"Cartella degli scaffali",function() self:folderPanel(self.root) end},
         yesno("Avvio nel gestore file","kanso_auto"),
         yesno("Home alla chiusura del libro","kanso_no_return",true),
         yesno("Solo testo","kanso_text"),
@@ -841,7 +904,7 @@ function Home:optionRows()
             for q in pairs(S:readSetting("kanso_stars",{})) do t[#t+1]=q end
             table.sort(t);note(#t>0 and table.concat(t,"\n\n") or "Tocca il segnalibro per salvare una frase.")
         end},
-        {"Ordina scaffali…",function() self:sortShelves() end},
+        {"Ordina scaffali",function() self:sortShelves() end},
         require("kansuchoice").row("Progressi Libreria",S:readSetting("kanso_library_progress","Pagine"),
             {{"Pagine","Pagine"},{"Barra","Barra"},{"Percentuale","Percentuale"}},
             function(value) S:saveSetting("kanso_library_progress",value) end),
@@ -910,7 +973,7 @@ function Home:touch(g,hold)
             self:closeDockPanel()
             safe(panel.save)
             self.dockPanel=Nav.parent(panel)
-            if self.dockPanel and self.dockPanel.id==6 then self.dockPanel.rows=self:optionRows() end
+            if self.dockPanel and self.dockPanel.id==6 and not self.dockPanel.folder and not self.dockPanel.quoteSearch then self.dockPanel.rows=self:optionRows() end
             UI:setDirty(self,"flashui",self.dimen)
             return
         end
@@ -925,7 +988,7 @@ function Home:touch(g,hold)
                 UI:setDirty(self,"flashui",self.dimen)
                 return
             end
-            if panel.id==6 and row and (row[1]=="Ordina Dock…" or row[1]=="Ordina scaffali…" or row[1]=="Cartella degli scaffali…" or row[1]=="Nome nel saluto…" or row[1]=="Citazioni preferite" or row[1]=="Ricerca citazioni…") then
+            if panel.id==6 and row and (row[1]=="Ordina Dock…" or row[1]=="Ordina scaffali" or row[1]=="Cartella degli scaffali" or row[1]=="Nome nel saluto" or row[1]=="Citazioni preferite" or row[1]=="Ricerca citazioni…") then
                 safe(row[2]);return
             end
             self:closeDockPanel()
@@ -952,6 +1015,7 @@ function Home:touch(g,hold)
     elseif action=="hero" or action=="info" then self:open(self.hero,hold or action=="info")
     elseif action=="browse" then self:showLibrary()
     elseif action=="browseRoot" then self:showLibrary()
+    elseif action=="manageFolders" then self:manageFolders()
     elseif action=="alphabet" then
         local first=self.library and self.libraryIndex and self.libraryIndex[i]
         if first then self:page(math.floor((first-1)/6)+1) end

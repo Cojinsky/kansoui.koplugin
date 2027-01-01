@@ -243,7 +243,10 @@ return function(self,bb,x,y)
     end
     rect(0,0,720,930,W)
     if self.library then
-        label(T("Libreria"),25,35,670,32)
+        label(T("Libreria"),25,35,430,32)
+        box(470,12,225,47)
+        label(T("Gestione cartelle"),475,35,215,17,"cfont",true)
+        hit("manageFolders",470,12,225,47)
         label(#self.items.." "..T("documenti").." · "..self.num.." / "..self.pages,25,78,670,18,"cfont")
         for i,v in ipairs(self.visible) do
             local u=30+230*((i-1)%3)
