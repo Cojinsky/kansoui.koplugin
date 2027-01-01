@@ -205,12 +205,17 @@ function Home:init()
         f:close()
     end
     if #self.quotes==0 then self.quotes={"Un altro capitolo e poi spengo la luce."} end
+    self.originalQuotes=self.quotes
+    local custom=S:readSetting("kanso_quote_custom")
+    if type(custom)=="table" and #custom>0 then self.quotes=custom end
     self:quoteNext()
     self:reload()
 end
 function Home:quoteNext()
     local i=(S:readSetting("kanso_quote",0)%#self.quotes)+1
-    self.quote=self.quotes[i]
+    local q=self.quotes[i]
+    self.quote,self.quoteAuthor=q:match("^(.-) | (.+)$")
+    if not self.quote then self.quote=q;self.quoteAuthor=nil end
     S:saveSetting("kanso_quote",i)
 end
 -- Strip the publisher suffix only after a volume number. Keep the actual path.
@@ -780,6 +785,24 @@ function Home:folderPanel(path,page,parent)
     end})
     UI:setDirty(self,"flashui",self.dimen)
 end
+function Home:quoteSearch()
+    local parent=self.dockPanel
+    local lang=S:readSetting("kanso_quote_language","it")
+    local function show()
+        local rows={require("kansuchoice").row("Lingua citazioni",lang,{{"it","Italiano"},{"en","English"}},function(v) lang=v;S:saveSetting("kanso_quote_language",v) end),
+            {"Cerca autore o argomento…",function()
+                local dialog
+                dialog=require("ui/widget/inputdialog"):new{title=T("Cerca autore o argomento…"),input="",buttons={{{text=T("Annulla"),callback=function() UI:close(dialog) end},{text=T("Cerca"),callback=function()
+                    local query=dialog:getInputText():lower();UI:close(dialog)
+                    local found=require("kansoquotes").search(query,lang)
+                    if #found==0 then note("Nessuna citazione locale trovata.");return end
+                    S:saveSetting("kanso_quote_custom",found);S:flush();self.quotes=found;self:quoteNext();self.dockPanel=parent;UI:setDirty(self,"flashui",self.dimen)
+                end}}}};UI:show(dialog);dialog:onShowKeyboard()
+            end}, {"Ripristina citazioni originali",function() S:delSetting("kanso_quote_custom");S:flush();self.quotes=self.originalQuotes;self:quoteNext();self.dockPanel=parent;UI:setDirty(self,"flashui",self.dimen) end}}
+        self.dockPanel=Nav.child(parent,{id=6,title="Ricerca citazioni",rows=rows,quoteSearch=true,rebuild=show});UI:setDirty(self,"flashui",self.dimen)
+    end
+    show()
+end
 function Home:optionRows()
     local function yesno(title,k,invert)
         local active=S:isTrue(k)
@@ -809,6 +832,7 @@ function Home:optionRows()
         yesno("Avvio nel gestore file","kanso_auto"),
         yesno("Home alla chiusura del libro","kanso_no_return",true),
         yesno("Solo testo","kanso_text"),
+        {"Ricerca citazioni…",function() self:quoteSearch() end},
         {"Citazioni preferite",function()
             local t={}
             for q in pairs(S:readSetting("kanso_stars",{})) do t[#t+1]=q end
@@ -856,6 +880,7 @@ function Home:touch(g,hold)
             local option=row.choice.options[region.index]
             if option then
                 row.choice.set(option[1]);S:flush()
+                if panel.rebuild then panel.rebuild();return end
                 panel.rows=self:optionRows()
                 self.dockPanel=panel
             end
@@ -890,12 +915,13 @@ function Home:touch(g,hold)
             local row=panel.rows[i]
             if panel.ordering then return end
             if panel.folder then if row then safe(row[2]) end;return end
+            if panel.quoteSearch and row and not row.choice then safe(row[2]);return end
             if row and row.choice then
                 panel.dropdown=i
                 UI:setDirty(self,"flashui",self.dimen)
                 return
             end
-            if panel.id==6 and row and (row[1]=="Ordina Dock…" or row[1]=="Ordina scaffali…" or row[1]=="Cartella degli scaffali…" or row[1]=="Nome nel saluto…" or row[1]=="Citazioni preferite") then
+            if panel.id==6 and row and (row[1]=="Ordina Dock…" or row[1]=="Ordina scaffali…" or row[1]=="Cartella degli scaffali…" or row[1]=="Nome nel saluto…" or row[1]=="Citazioni preferite" or row[1]=="Ricerca citazioni…") then
                 safe(row[2]);return
             end
             self:closeDockPanel()
@@ -912,13 +938,13 @@ function Home:touch(g,hold)
         self.fm:handleEvent(Event:new(action=="wifi" and "ToggleWifi" or "ShowFlDialog"))
     elseif action=="menu" then self:showTopMenu()
     elseif action=="quote" or action=="star" then
-        if hold then note(self.quote)
+        if hold then note(self.quote..(self.quoteAuthor and "\n— "..self.quoteAuthor or ""))
         elseif action=="star" then
             local t=S:readSetting("kanso_stars",{})
             t[self.quote]=not t[self.quote] or nil;S:saveSetting("kanso_stars",t)
         else self:quoteNext() end
         local d=self.dimen
-        UI:setDirty(self,"flashui",Geom:new{x=math.floor(d.w*500/720),y=math.floor(d.h*60/930),w=math.ceil(d.w*200/720),h=math.ceil(d.h*72/930)})
+        UI:setDirty(self,"flashui",Geom:new{x=math.floor(d.w*500/720),y=math.floor(d.h*55/930),w=math.ceil(d.w*200/720),h=math.ceil(d.h*77/930)})
     elseif action=="hero" or action=="info" then self:open(self.hero,hold or action=="info")
     elseif action=="browse" then self:browse(self.folder)
     elseif action=="browseRoot" then self:browse(self.root)

@@ -70,7 +70,8 @@ return function(self,bb,x,y)
         line(u+r,v,u+w-r,v,B);line(u+r,v+h,u+w-r,v+h,B)
         line(u,v+r,u,v+h-r,B);line(u+w,v+r,u+w,v+h-r,B)
         for _,q in ipairs({{u+r,v+r,-1,-1},{u+w-r,v+r,1,-1},{u+r,v+h-r,-1,1},{u+w-r,v+h-r,1,1}}) do
-            for j=0,8 do local t=j*math.pi/16;rect(q[1]+q[3]*r*math.cos(t),q[2]+q[4]*r*math.sin(t),1.5,1.5,B) end
+            local px,py=q[1]+q[3]*r,q[2]
+            for j=1,16 do local t=j*math.pi/32;local x,y=q[1]+q[3]*r*math.cos(t),q[2]+q[4]*r*math.sin(t);line(px,py,x,y,B);px,py=x,y end
         end
     end
     local function closeIcon(u,v)
@@ -325,11 +326,12 @@ return function(self,bb,x,y)
     local greeting=now.hour<6 and "Buonanotte" or now.hour<18 and "Buongiorno" or "Buonasera"
     local who=G_reader_settings:readSetting("kanso_name","")
     label(who~="" and T(greeting)..", "..who or T(greeting),23,82,465,37)
-    rect(504,64,191,53);rect(501,61,191,53,W);box(501,61,191,53)
+    rect(504,59,191,67);rect(501,56,191,67,W);box(501,56,191,67)
     local l,r=split("«"..self.quote:gsub("è","È"):gsub("à","À"):gsub("ì","Ì"):gsub("ò","Ò"):gsub("ù","Ù"):gsub("é","É").."»")
-    label(l:upper(),506,r=="" and 86 or 76,181,12,"tfont",true)
-    label(r:upper(),506,94,181,12,"tfont",true)
-    hit("quote",501,61,191,47)
+    label(l:upper(),506,r=="" and 79 or 70,181,12,"tfont",true)
+    label(r:upper(),506,86,181,12,"tfont",true)
+    label(self.quoteAuthor or "",506,108,155,11,"cfont",true)
+    hit("quote",501,56,191,52)
     hit("star",650,108,42,23)
     local fav=G_reader_settings:readSetting("kanso_stars",{})[self.quote]
     rect(667,108,17,18,fav and B or W);box(667,108,17,18);rect(669,124,13,3,W)

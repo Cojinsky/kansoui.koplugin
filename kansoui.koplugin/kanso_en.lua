@@ -1,4 +1,5 @@
 return {
+ ["Ricerca citazioni"]="Quote search",["Ricerca citazioni…"]="Quote search…",["Lingua citazioni"]="Quote language",["Cerca autore o argomento…"]="Search author or topic…",["Nessuna citazione locale trovata."]="No local quotes found.",["Ripristina citazioni originali"]="Restore original quotes",
     ["Cartella degli scaffali"]="Bookshelf folder",
     ["Cartella superiore"]="Parent folder",
     ["Pagina precedente"]="Previous page",
