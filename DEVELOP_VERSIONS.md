@@ -1,0 +1,32 @@
+# Versioni develop
+
+Le versioni precedenti sono snapshot storici, non tutte stabili. Alpha 14 ha causato crash del menu; preferire Alpha 15 o successive. I link ZIP sono snapshot del repository, non release Storefront.
+
+| Versione | Note | Snapshot |
+|---|---|---|
+| 19.5 | [README](docs/develop/alpha-19.5.md) | [develop](https://github.com/Cojinsky/kansoui.koplugin/tree/develop) |
+| 19.4 | [README](docs/develop/alpha-19.4.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/d500bd44a0ca65f6f108bc367f4ffd50881b110c.zip) |
+| 19.3 | [README](docs/develop/alpha-19.3.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/c44542b350376f78d9d6ba18013c29f09d6cbcf3.zip) |
+| 19.2 | [README](docs/develop/alpha-19.2.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/16d687ee4a525b3ffa056ea608271a3ad730caaa.zip) |
+| 19.1 | [README](docs/develop/alpha-19.1.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/9713b05c7005a7ced2effb08decba5076fdeb1ef.zip) |
+| 19 | [README](docs/develop/alpha-19.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/b1f0ad3db8e280cfbc7162cd5a9c64c49bc3ac61.zip) |
+| 18.3 | [README](docs/develop/alpha-18.3.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/a221f23618c2008f5a785d01b72c38db2604c931.zip) |
+| 18.2 | [README](docs/develop/alpha-18.2.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/dda40f1280b454b713d76eba7838d2988688bf3c.zip) |
+| 18.1 | [README](docs/develop/alpha-18.1.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/ced69f033674ba0929abf5942c8a53c883d85528.zip) |
+| 18 | [README](docs/develop/alpha-18.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/47b4740d9ef5e6428172ceb9aacc4767c5e63015.zip) |
+| 17 | [README](docs/develop/alpha-17.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/c14ac45d4dff14042721549545db252ef4d894bc.zip) |
+| 16 | [README](docs/develop/alpha-16.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/f1bfe99b045ccfa3d78e2ee9361ab24bac1b518a.zip) |
+| 15 | [README](docs/develop/alpha-15.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/ff930d4fc1e84a5c91709648f8a3bc19883bebbc.zip) |
+| 14 | [README](docs/develop/alpha-14.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/1c60b98cac30d593b129b5225977f12804be875b.zip) |
+| 13 | [README](docs/develop/alpha-13.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/26295adc0151682ce187e38d1d6bde888ddee92e.zip) |
+| 12 | [README](docs/develop/alpha-12.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/626180ec49435d345b84c25e0cefca2c2038aadb.zip) |
+| 11 | [README](docs/develop/alpha-11.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/89069951bfe9fcaf351eb48b58b968dafcfd9e4e.zip) |
+| 10 | [README](docs/develop/alpha-10.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/84f60ef6b22cc372fde52edca95c213df0ef20af.zip) |
+| 9 | [README](docs/develop/alpha-9.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/548c6a8c3ac75966886f6d5a4a7b31f7d21a0610.zip) |
+| 8 | [README](docs/develop/alpha-8.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/4854637b3c70805e8677e90548c2878f6f50029b.zip) |
+| 7 | [README](docs/develop/alpha-7.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/b27c177f2ba27c8be79594b05ae31a6a21287b38.zip) |
+| 6 | [README](docs/develop/alpha-6.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/fea1353dc4e1e54693e51e1a1b63838933a2f947.zip) |
+| 5 | [README](docs/develop/alpha-5.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/fca79adafec5294681cdfae35af50cac0424da45.zip) |
+| 4 | [README](docs/develop/alpha-4.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/04c666fb48c8f78b690aaf2fc97691adb8afa790.zip) |
+| 3 | [README](docs/develop/alpha-3.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/3561df243e6d41e653c6c618d7780a953e0d2660.zip) |
+| 2 | [README](docs/develop/alpha-2.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/c993f0e0a2341ff6742ec9444568b6dbd42c69e1.zip) |

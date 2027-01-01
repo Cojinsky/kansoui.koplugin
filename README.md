@@ -1,13 +1,13 @@
 # Kanso UI per KOReader
 
-Una Home in italiano per lettori e-ink. Mostra l’ultimo libro, le copertine e gli scaffali ricavati dalle cartelle della libreria. Il ramo `develop` contiene **0.2.0 Alpha 12** per i test. [Installazione, novità e collaudo](ALPHA12_TEST.md).
+Una Home in italiano per lettori e-ink. Mostra l’ultimo libro, le copertine e gli scaffali ricavati dalle cartelle della libreria. Il ramo `develop` contiene **0.2.0 Alpha 19.5** per i test. [Storico delle versioni develop](DEVELOP_VERSIONS.md).
 
 [Scarica la precedente Alpha 2](https://github.com/Cojinsky/kansoui.koplugin/releases/download/v0.2.0-alpha.2/kansoui.koplugin.zip) · [Versioni](https://github.com/Cojinsky/kansoui.koplugin/releases)
 
 ## Installazione
 
 1. Salva una copia delle impostazioni di KOReader e delle eventuali citazioni personalizzate.
-2. Per Alpha 12 scarica lo ZIP del ramo `develop` ed estrailo. Copia la cartella `kansoui.koplugin` in `koreader/plugins/`. Verifica che il file `koreader/plugins/kansoui.koplugin/main.lua` sia presente.
+2. Per la versione develop scarica lo ZIP del ramo `develop` ed estrailo. Copia la cartella `kansoui.koplugin` in `koreader/plugins/`. Verifica che il file `koreader/plugins/kansoui.koplugin/main.lua` sia presente.
 3. Riavvia KOReader. Dal gestore file apri **Strumenti → Kanso UI · Home**.
 4. In **Opzioni → Cartella degli scaffali** tieni premuta la cartella che contiene le sottocartelle della libreria. In **Nome nel saluto** puoi aggiungere il tuo nome.
 

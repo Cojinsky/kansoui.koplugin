@@ -819,6 +819,20 @@ function Home:touch(g,hold)
     for _,r in ipairs(self.touchRegions or {}) do
         if px>=r.x and px<r.x+r.w and py>=r.y and py<r.y+r.h then region=r;break end
     end
+    local panel=self.dockPanel
+    if panel and panel.dropdown then
+        local row=panel.rows[panel.dropdown]
+        panel.dropdown=nil
+        if region and region.action=="dropdownChoice" and row and row.choice then
+            local option=row.choice.options[region.index]
+            if option then
+                row.choice.set(option[1]);S:flush()
+                panel.rows=self:optionRows()
+            end
+        end
+        UI:setDirty(self,"flashui",self.dimen)
+        return
+    end
     if not region then return end
     local action,i=region.action,region.index
     if self.dockPanel then
@@ -845,16 +859,7 @@ function Home:touch(g,hold)
             local row=panel.rows[i]
             if panel.ordering then return end
             if row and row.choice then
-                local choice=row.choice
-                local rows={}
-                for _,option in ipairs(choice.options) do
-                    local value,label=option[1],option[2]
-                    rows[#rows+1]={(value==choice.current and "●  " or "○  ")..label,function()
-                        choice.set(value);S:flush()
-                        panel.rows=self:optionRows()
-                    end}
-                end
-                self.dockPanel={id=panel.id,title=choice.title,rows=rows,parent=panel}
+                panel.dropdown=i
                 UI:setDirty(self,"flashui",self.dimen)
                 return
             end

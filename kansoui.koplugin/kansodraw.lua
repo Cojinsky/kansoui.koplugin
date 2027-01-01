@@ -475,6 +475,7 @@ return function(self,bb,x,y)
         rect(u+16,v+67,w-32,1,BB.Color8(140))
         for i,row in ipairs(panel.rows) do
             local top=v+68+(i-1)*layout.row
+            if panel.dropdown==i then rect(u+1,top,w-2,layout.row,BB.Color8(220)) end
             label(row[1],u+24,top+layout.row/2,w-(panel.ordering and 170 or 80),19,"cfont")
             if panel.ordering then
                 label("↑",u+w-125,top+layout.row/2,48,24,"cfont",true)
@@ -486,6 +487,21 @@ return function(self,bb,x,y)
             end
             rect(u+16,top+layout.row,w-32,1,BB.Color8(195))
             hit("panelRow",u,top,w,layout.row,i)
+        end
+        local selected=panel.dropdown and panel.rows[panel.dropdown]
+        if selected and selected.choice then
+            local choice=selected.choice
+            local menu=require("kansodropdown").layout(layout,panel.dropdown,#choice.options)
+            self.touchRegions={}
+            rect(menu.x,menu.y,menu.w,menu.h,W)
+            box(menu.x,menu.y,menu.w,menu.h,BB.Color8(80))
+            for j,option in ipairs(choice.options) do
+                local top=menu.y+(j-1)*menu.row
+                if j>1 then rect(menu.x+8,top,menu.w-16,1,BB.Color8(150)) end
+                if option[1]==choice.current then label("✓",menu.x+8,top+menu.row/2,30,20,"cfont",true) end
+                label(option[2],menu.x+40,top+menu.row/2,menu.w-48,19,"cfont")
+                hit("dropdownChoice",menu.x,top,menu.w,menu.row,j)
+            end
         end
         return
     end
