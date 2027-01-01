@@ -322,7 +322,7 @@ function Home:showOrder(title,rows,save)
     local parent=self.dockPanel
     local panel=Nav.child(parent,{id=6,title=title,rows=rows,ordering=true,save=save})
     self.dockPanel=panel
-    UI:setDirty(self,"flashui",self.dimen)
+    self:refreshPanel()
 end
 function Home:sortShelves()
     if #self.shelves<2 then return note("Servono almeno due scaffali da riordinare.") end
@@ -564,7 +564,7 @@ function Home:backgroundPaint(rev,kind)
     UI:scheduleIn(.12,function()
         if self.closed or rev~=self.rev then return end
         self.paintPending[kind]=nil
-        if self.sleeping or UI:getTopmostVisibleWidget()~=self then return end
+        if self.sleeping or self.dockPanel or self.topQuick or UI:getTopmostVisibleWidget()~=self then return end
         local d=self.dimen
         local y=self.library and 100/930 or (kind=="counts" and 550/930 or 150/930)
         local bottom=835/930
@@ -671,13 +671,14 @@ function Home:onCloseWidget()
     UI:setDirty(nil,"ui")
 end
 function Home:onBack()
-    if self.topQuick and not self.dockPanel then self.topQuick=nil;UI:setDirty(self,"flashui",self.dimen);return true end
+    if self.topQuick and not self.dockPanel then self.topQuick=nil;self:refreshPanel();return true end
     if self.dockPanel then self:closeDockPanel() elseif self.popup then self:leaveSeries() elseif self.library then self:reload() else UI:close(self) end
     return true
 end
 function Home:onHome() return self:onBack() end
 function Home:onSetDimensions() if not self.closed then UI:close(self) end end
 function Home:turn(delta)
+    if self.dockPanel or self.topQuick then return true end
     if self.popup then self:seriesPage(self.popup.page+delta)
     else self:page(self.num+delta) end
     return true
@@ -725,15 +726,20 @@ function Home:showLibrary()
     self.libraryIndex=lib.index(self.items)
     self:page(1)
 end
+function Home:refreshPanel()
+    self.touchRegions={}
+    self.panelPainted=nil
+    UI:setDirty(self,"flashui")
+end
 function Home:closeDockPanel()
     local panel=self.dockPanel
     if panel and panel.dropdown then panel.dropdown=nil else self.dockPanel=Nav.parent(panel) end
-    UI:setDirty(self,"flashui",self.dimen)
+    self:refreshPanel()
 end
 function Home:showDockPanel(id,title,rows)
     self.popup=nil
     self.dockPanel={id=id,title=title,rows=rows}
-    UI:setDirty(self,"flashui",self.dimen)
+    self:refreshPanel()
 end
 function Home:statsPanel()
     self:showDockPanel(5,"Statistiche",{{"Statistiche di lettura",function()
@@ -779,7 +785,7 @@ function Home:folderRefresh(parent,library)
     self:reload()
     if library then self:showLibrary() end
     self.dockPanel=parent
-    UI:setDirty(self,"flashui",self.dimen)
+    self:refreshPanel()
 end
 function Home:folderInput(title,value,callback)
     local dialog
@@ -819,7 +825,7 @@ function Home:folderPanel(path,page,parent,mode)
         else S:saveSetting("kanso_root",path) end
         S:flush();self:folderRefresh(parent,library)
     end})
-    UI:setDirty(self,"flashui",self.dimen)
+    self:refreshPanel()
 end
 function Home:manageFolders()
     local parent=self.dockPanel
@@ -846,10 +852,10 @@ function Home:manageFolders()
             end
             if #list==0 then note("Nessuna cartella aggiuntiva");return end
             self.dockPanel=Nav.child(current,{id=2,title="Rimuovi cartella aggiuntiva",rows=list,folder=true})
-            UI:setDirty(self,"flashui",self.dimen)
+            self:refreshPanel()
         end}}
     self.dockPanel=Nav.child(parent,{id=2,title="Gestione cartelle",rows=rows,folder=true})
-    UI:setDirty(self,"flashui",self.dimen)
+    self:refreshPanel()
 end
 function Home:quoteSearch()
     local parent=self.dockPanel
@@ -862,10 +868,10 @@ function Home:quoteSearch()
                     local query=dialog:getInputText():lower();UI:close(dialog)
                     local found=require("kansoquotes").search(query,lang)
                     if #found==0 then note("Nessuna citazione locale trovata.");return end
-                    S:saveSetting("kanso_quote_custom",found);S:flush();self.quotes=found;self:quoteNext();self.dockPanel=parent;UI:setDirty(self,"flashui",self.dimen)
+                    S:saveSetting("kanso_quote_custom",found);S:flush();self.quotes=found;self:quoteNext();self.dockPanel=parent;self:refreshPanel()
                 end}}}};UI:show(dialog);dialog:onShowKeyboard()
-            end}, {"Ripristina citazioni originali",function() S:delSetting("kanso_quote_custom");S:flush();self.quotes=self.originalQuotes;self:quoteNext();self.dockPanel=parent;UI:setDirty(self,"flashui",self.dimen) end}}
-        self.dockPanel=Nav.child(parent,{id=6,title="Ricerca citazioni",rows=rows,quoteSearch=true,rebuild=show});UI:setDirty(self,"flashui",self.dimen)
+            end}, {"Ripristina citazioni originali",function() S:delSetting("kanso_quote_custom");S:flush();self.quotes=self.originalQuotes;self:quoteNext();self.dockPanel=parent;self:refreshPanel() end}}
+        self.dockPanel=Nav.child(parent,{id=6,title="Ricerca citazioni",rows=rows,quoteSearch=true,rebuild=show});self:refreshPanel()
     end
     show()
 end
@@ -934,7 +940,8 @@ end
 function Home:touch(g,hold)
     local px,py=g.pos.x,g.pos.y
     if self.topQuick and not self.dockPanel then return self:quickTouch(px*720/self.dimen.w,py*930/self.dimen.h) end
-    if self.popup then return self:seriesTouch(px*720/self.dimen.w,py*930/self.dimen.h,hold) end
+    if self.dockPanel and self.panelPainted~=self.dockPanel then return true end
+    if self.popup and not self.dockPanel then return self:seriesTouch(px*720/self.dimen.w,py*930/self.dimen.h,hold) end
     local region
     for _,r in ipairs(self.touchRegions or {}) do
         if px>=r.x and px<r.x+r.w and py>=r.y and py<r.y+r.h then region=r;break end
@@ -952,7 +959,7 @@ function Home:touch(g,hold)
                 self.dockPanel=panel
             end
         end
-        UI:setDirty(self,"flashui",self.dimen)
+        self:refreshPanel()
         return
     end
     if not region then return end
@@ -964,7 +971,7 @@ function Home:touch(g,hold)
             local j=i+(action=="orderUp" and -1 or 1)
             if panel.ordering and panel.rows[j] then
                 panel.rows[i],panel.rows[j]=panel.rows[j],panel.rows[i]
-                UI:setDirty(self,"flashui",self.dimen)
+                self:refreshPanel()
             end
             return
         end
@@ -974,7 +981,7 @@ function Home:touch(g,hold)
             safe(panel.save)
             self.dockPanel=Nav.parent(panel)
             if self.dockPanel and self.dockPanel.id==6 and not self.dockPanel.folder and not self.dockPanel.quoteSearch then self.dockPanel.rows=self:optionRows() end
-            UI:setDirty(self,"flashui",self.dimen)
+            self:refreshPanel()
             return
         end
         if action=="panelRow" then
@@ -985,7 +992,7 @@ function Home:touch(g,hold)
             if panel.quoteSearch and row and not row.choice then safe(row[2]);return end
             if row and row.choice then
                 panel.dropdown=i
-                UI:setDirty(self,"flashui",self.dimen)
+                self:refreshPanel()
                 return
             end
             if panel.id==6 and row and (row[1]=="Ordina Dock…" or row[1]=="Ordina scaffali" or row[1]=="Cartella degli scaffali" or row[1]=="Nome nel saluto" or row[1]=="Citazioni preferite" or row[1]=="Ricerca citazioni…") then
@@ -998,7 +1005,7 @@ function Home:touch(g,hold)
         if action~="dock" then return end
         local same=self.dockPanel.id==i+1
         self.dockPanel=nil
-        UI:setDirty(self,"flashui",self.dimen)
+        self:refreshPanel()
         if same then return end
     end
     if action=="wifi" or action=="light" then
@@ -1039,7 +1046,7 @@ function Home:onKansotap(_,g) safe(function() self:touch(g,false) end);return tr
 function Home:onKansohold(_,g) safe(function() self:touch(g,true) end);return true end
 function Home:showTopMenu(tabIcon)
     if not tabIcon then
-        self.topQuick=true;UI:setDirty(self,"flashui",self.dimen);return true
+        self.topQuick=true;self:refreshPanel();return true
     end
     self.topQuick=nil
     UI:setDirty(self,"ui",self.dimen)
@@ -1122,7 +1129,7 @@ function Home:showTopMenu(tabIcon)
     return true
 end
 function Home:quickTouch(x,y)
-    if y>=245 or (y>=180 and x<100) then self.topQuick=nil;UI:setDirty(self,"flashui",self.dimen);return true end
+    if y>=245 or (y>=180 and x<100) then self.topQuick=nil;self:refreshPanel();return true end
     if y<58 then
         local i=math.min(7,math.floor(x/ (720/7))+1)
         if i==1 then return true elseif i==3 then self:options();return true end
@@ -1140,7 +1147,7 @@ function Home:quickTouch(x,y)
     return true
 end
 function Home:onKansoswipe(_,g)
-    if self.topQuick and not self.dockPanel then if g.direction=="north" then self.topQuick=nil;UI:setDirty(self,"flashui",self.dimen) end;return true end
+    if self.topQuick and not self.dockPanel then if g.direction=="north" then self.topQuick=nil;self:refreshPanel() end;return true end
     if self.dockPanel then return true end
     if g.direction=="south" then
         return self:showTopMenu()
@@ -1155,6 +1162,7 @@ function Home:onKansoswipe(_,g)
 end
 function Home:paintTo(bb,x,y)
     local ok,err=pcall(draw,self,bb,x,y)
+    if ok then self.panelPainted=self.dockPanel end
     if not ok and not self.failed then
         self.failed=true;log.err("Kanso draw",err)
         UI:nextTick(function() if not self.closed then UI:close(self);note("Errore di disegno di Kanso UI. Controlla crash.log.") end end)

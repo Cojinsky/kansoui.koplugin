@@ -539,6 +539,8 @@ return function(self,bb,x,y)
         local dockHits={}
         for _,r in ipairs(self.touchRegions) do if r.action=="dock" then dockHits[#dockHits+1]=r end end
         self.touchRegions=dockHits
+        -- Paint a clean modal surface above the persistent dock. Never expose a parent panel.
+        rect(0,0,720,854,W)
         local layout=require("kansodockpanel").layout(panel)
         local u,v,w,h=layout.x,layout.y,layout.w,layout.h
         rect(u,v,w,h,W)
