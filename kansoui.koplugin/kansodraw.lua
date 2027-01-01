@@ -480,6 +480,57 @@ return function(self,bb,x,y)
         end
         label(T(s.name),u+2,911,dw-4,math.min(16,16*dw/120),serif,true,col)
     end
+    if self.topQuick and not self.dockPanel then
+        rect(0,0,720,245,W)
+        local function circle(cx,cy,r,col)
+            for yy=-r,r do local dx=math.sqrt(r*r-yy*yy);rect(cx-dx,cy+yy,2*dx+1,1,col) end
+        end
+        local function path(cx,cy,pts,col)
+            for j=1,#pts-2,2 do line(cx+pts[j],cy+pts[j+1],cx+pts[j+2],cy+pts[j+3],col) end
+        end
+        local function sliders(cx,cy)
+            for j=-1,1 do local xx=cx+j*10;line(xx,cy-15,xx,cy+15,B);circle(xx,cy+j*6,4,B);circle(xx,cy+j*6,2,W) end
+        end
+        local function glyph(i,cx,cy)
+            if i==1 then
+                for _,r in ipairs({7,14,21}) do local px,py;for j=0,20 do local t=math.pi*(.22+.56*j/20);local xx,yy=cx+r*math.cos(t),cy+12-r*math.sin(t);if px then line(px,py,xx,yy,B) end;px,py=xx,yy end end
+                circle(cx,cy+12,3,B)
+                if self.wifi==false then line(cx-17,cy-17,cx+17,cy+17,B) end
+            elseif i==2 then path(cx,cy,{-11,15,-11,-15,11,-15,11,15,0,7,-11,15})
+            elseif i==3 then circle(cx,cy,9,B);for j=0,7 do local t=j*math.pi/4;line(cx+13*math.cos(t),cy+13*math.sin(t),cx+19*math.cos(t),cy+19*math.sin(t),B) end
+            elseif i==4 then circle(cx,cy,17,B);circle(cx+8,cy-7,16,BB.Color8(232))
+            elseif i==5 then
+                local px,py;for j=0,32 do local t=math.pi*(.65+1.7*j/32);local xx,yy=cx+15*math.cos(t),cy+15*math.sin(t);if px then line(px,py,xx,yy,B) end;px,py=xx,yy end
+                line(cx,cy-19,cx,cy-3,B)
+            else sliders(cx,cy) end
+        end
+        local tw=720/7
+        box(0,0,tw,58)
+        sliders(tw/2,29)
+        local topPaths={
+            {{-13,-15,13,-15,13,15,-13,15,-13,-15},{-13,0,13,0},{-3,-8,3,-8},{-3,8,3,8}},
+            {{-15,12,-15,-9,0,-3,15,-9,15,12,0,17,-15,12},{0,-3,0,17}},
+            {{-5,-16,5,-16,7,-10,13,-10,16,-3,12,2,14,9,7,14,0,11,-7,14,-14,9,-12,2,-16,-3,-13,-10,-7,-10,-5,-16}},
+            {{-14,15,12,-11,15,-15,6,-14,2,-7,-3,-4,-14,8,-14,15},{-14,-14,14,14}},
+            {{-12,-12,0,-16,10,-10,13,0,7,10,-5,12,-13,5,-12,-12},{8,9,19,20}},
+            {{-17,-12,17,-12},{-17,0,17,0},{-17,12,17,12}}
+        }
+        for i,paths in ipairs(topPaths) do for _,pts in ipairs(paths) do path((i+.5)*tw,29,pts) end end
+        line(tw,58,720,58,B)
+        local names={"Wi-Fi","Segnalibri","Luminosità","Modalità notte","Alimentazione","Impostazioni"}
+        for i,name in ipairs(names) do
+            local cx=(i-.5)*120
+            circle(cx,106,35,BB.Color8(232));glyph(i,cx,106)
+            local title=T(name);local size=16
+            while measure(title,size)>114 and size>11 do size=size-1 end
+            label(title,cx-58,155,116,size,"cfont",true)
+        end
+        path(48,213,{-13,7,0,-6,13,7})
+        local battery=Device:hasBattery() and tostring(Device:getPowerDevice():getCapacity()).."%" or ""
+        label(os.date("%H:%M").."  ·  "..battery,450,215,250,18,"cfont",true)
+        line(0,244,720,244,B)
+        return
+    end
     local panel=self.dockPanel
     if panel then
         local dockHits={}

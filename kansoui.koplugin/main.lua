@@ -668,6 +668,7 @@ function Home:onCloseWidget()
     UI:setDirty(nil,"ui")
 end
 function Home:onBack()
+    if self.topQuick and not self.dockPanel then self.topQuick=nil;UI:setDirty(self,"flashui",self.dimen);return true end
     if self.dockPanel then self:closeDockPanel() elseif self.popup then self:leaveSeries() elseif self.library then self:reload() else UI:close(self) end
     return true
 end
@@ -869,6 +870,7 @@ function Home:options()
 end
 function Home:touch(g,hold)
     local px,py=g.pos.x,g.pos.y
+    if self.topQuick and not self.dockPanel then return self:quickTouch(px*720/self.dimen.w,py*930/self.dimen.h) end
     if self.popup then return self:seriesTouch(px*720/self.dimen.w,py*930/self.dimen.h,hold) end
     local region
     for _,r in ipairs(self.touchRegions or {}) do
@@ -971,7 +973,12 @@ function Home:touch(g,hold)
 end
 function Home:onKansotap(_,g) safe(function() self:touch(g,false) end);return true end
 function Home:onKansohold(_,g) safe(function() self:touch(g,true) end);return true end
-function Home:showTopMenu()
+function Home:showTopMenu(tabIcon)
+    if not tabIcon then
+        self.topQuick=true;UI:setDirty(self,"flashui",self.dimen);return true
+    end
+    self.topQuick=nil
+    UI:setDirty(self,"ui",self.dimen)
     local native=self.fm.menu
     if not native or not native.onShowMenu then return true end
     if native.menu_container then return true end
@@ -1009,7 +1016,7 @@ function Home:showTopMenu()
         end
         for _,v in ipairs(original) do if type(v)=="table" and v.icon~="kansoui.menu" then tabs[#tabs+1]=copyItem(v) end end
         -- Use native tab content, not a callback opening a floating dialog.
-        local quick={icon="appbar.settings",text=T("Rapidi")}
+        local quick={icon="kansoui.quick",text=T("Rapidi")}
         local events={"ToggleWifi","ShowFlDialog","ToggleNightMode","RequestSuspend"}
         local names={"Wi-Fi","Luminosità","Modalità notte","Sospendi"}
         for i,event in ipairs(events) do
@@ -1037,16 +1044,39 @@ function Home:showTopMenu()
         table.insert(tabs,math.min(3,#tabs+1),item)
         local dir=require("datastorage"):getDataDir().."/icons"
         lfs.mkdir(dir)
+        local qfile=io.open(dir.."/kansoui.quick.svg","w")
+        if qfile then qfile:write([=[<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><g stroke="black" stroke-width="3" fill="white"><path d="M14 5V59 M32 5V59 M50 5V59"/><circle cx="14" cy="24" r="6"/><circle cx="32" cy="40" r="6"/><circle cx="50" cy="19" r="6"/></g></svg>]=]);qfile:close() end
         local file=io.open(dir.."/kansoui.menu.svg","w")
         if file then file:write([=[<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><g fill="none" stroke="black" stroke-width="4"><path d="M7 25 Q24 25 30 43 M12 18 Q32 19 36 43 M31 29 Q40 12 53 12 M36 43 Q42 23 58 20 M5 48 Q32 38 59 48"/></g><circle cx="55" cy="56" r="3"/></svg>]=]);file:close() end
         native.tab_item_table=tabs
-        local ok,err=pcall(native.onShowMenu,native,1)
+        local target=1
+        for i,v in ipairs(tabs) do if v.icon==tabIcon then target=i;break end end
+        local ok,err=pcall(native.onShowMenu,native,target)
         native.tab_item_table=original
         if not ok then error(err) end
     end)
     return true
 end
+function Home:quickTouch(x,y)
+    if y>=245 or (y>=180 and x<100) then self.topQuick=nil;UI:setDirty(self,"flashui",self.dimen);return true end
+    if y<58 then
+        local i=math.min(7,math.floor(x/ (720/7))+1)
+        if i==1 then return true elseif i==3 then self:options();return true end
+        local tabs={[2]="appbar.filebrowser",[4]="appbar.settings",[5]="appbar.tools",[6]="appbar.search",[7]="appbar.menu"}
+        return self:showTopMenu(tabs[i])
+    end
+    if y>=65 and y<180 then
+        local i=math.min(6,math.floor(x/120)+1)
+        if i==2 then note("I segnalibri sono disponibili durante la lettura.")
+        elseif i==5 then self:showDockPanel(6,"Alimentazione",{{"Sospendi",function() self.fm:handleEvent(Event:new("RequestSuspend")) end}})
+        elseif i==6 then self:options()
+        else local ev=({[1]="ToggleWifi",[3]="ShowFlDialog",[4]="ToggleNightMode"})[i];if ev then safe(function() self.fm:handleEvent(Event:new(ev)) end) end end
+        UI:setDirty(self,"ui",self.dimen)
+    end
+    return true
+end
 function Home:onKansoswipe(_,g)
+    if self.topQuick and not self.dockPanel then if g.direction=="north" then self.topQuick=nil;UI:setDirty(self,"flashui",self.dimen) end;return true end
     if self.dockPanel then return true end
     if g.direction=="south" then
         return self:showTopMenu()
