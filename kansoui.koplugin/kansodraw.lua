@@ -420,14 +420,10 @@ return function(self,bb,x,y)
         local cw=round(ch*.74)
         image(v.cover,left+(w-cw)/2,top+rise,cw,ch,false)
         local badge=tostring(v.finished or "…").."/"..total
-        local bw=math.min(w,math.max(49,12+#badge*9))
-        rect(left+w-bw-1,top+rise-1,bw+2,27,W)
-        rect(left+w-bw,top+rise,bw,25,B)
-        label(badge,left+w-bw+2,top+rise+12,bw-4,16,serif,true,W)
         local title1,title2=split(require("kansolibrary").seriesTitle(v.title))
         label(title1,u+4,top+height+(title2=="" and 22 or 12),148,16,serif,true)
         if title2~="" then label(title2,u+4,top+height+33,148,15,serif,true) end
-        label("Serie  ›",u,823,156,13,"cfont",true)
+        label(badge.."  ·  Serie  ›",u,823,156,13,"cfont",true)
     end
     for i,v in ipairs(self.visible) do
         hit("book",26+(i-1)*170,555+extra,156,275-extra,i)
