@@ -685,7 +685,7 @@ function Home:browse(path)
     if exists(path,"directory") then self.fm.file_chooser:changeToPath(path) end
 end
 function Home:open(v,info)
-    if not v then self:browse(self.root);return end
+    if not v then self:showLibrary();return end
     if v.volumes then self:enterSeries(v);return end
     if v.dir then self:browse(v.path);return end
     if not exists(v.path,"file") then self:reload();return end
@@ -706,6 +706,8 @@ function Home:open(v,info)
     end
 end
 function Home:showLibrary()
+    -- Kanso UI first: all library entry points share this integrated view.
+    self.dockPanel=nil
     self.popup=nil
     self.library=true
     local lib=require("kansolibrary")
@@ -739,7 +741,7 @@ function Home:rss()
         {"Gestisci le fonti",function() require("ui/trapper"):wrap(function() rss:viewFeedList() end) end}})
 end
 function Home:transfer()
-    local rows={{"Apri la cartella dei libri",function() self:browse(self.root) end}}
+    local rows={{"Apri la libreria",function() self:showLibrary() end}}
     if self.fm.calibre then rows[#rows+1]={"Connetti a Calibre",function() self:onBack();self.fm.calibre:onStartWirelessConnection() end} end
     local ls=self.fm.localsend
     if ls and ls.onToggleLocalSend then
@@ -946,8 +948,8 @@ function Home:touch(g,hold)
         local d=self.dimen
         UI:setDirty(self,"flashui",Geom:new{x=math.floor(d.w*500/720),y=math.floor(d.h*55/930),w=math.ceil(d.w*200/720),h=math.ceil(d.h*77/930)})
     elseif action=="hero" or action=="info" then self:open(self.hero,hold or action=="info")
-    elseif action=="browse" then self:browse(self.folder)
-    elseif action=="browseRoot" then self:browse(self.root)
+    elseif action=="browse" then self:showLibrary()
+    elseif action=="browseRoot" then self:showLibrary()
     elseif action=="alphabet" then
         local first=self.library and self.libraryIndex and self.libraryIndex[i]
         if first then self:page(math.floor((first-1)/6)+1) end

@@ -1,6 +1,6 @@
 # Kanso UI per KOReader
 
-Una Home in italiano per lettori e-ink. Mostra l’ultimo libro, le copertine e gli scaffali ricavati dalle cartelle della libreria. Il ramo `develop` contiene **0.2.0 Alpha 19.8.2** per i test. [Storico delle versioni develop](DEVELOP_VERSIONS.md).
+Una Home in italiano per lettori e-ink. Mostra l’ultimo libro, le copertine e gli scaffali ricavati dalle cartelle della libreria. Il ramo `develop` contiene **0.2.0 Alpha 19.8.3** per i test. [Storico delle versioni develop](DEVELOP_VERSIONS.md).
 
 [Scarica la precedente Alpha 2](https://github.com/Cojinsky/kansoui.koplugin/releases/download/v0.2.0-alpha.2/kansoui.koplugin.zip) · [Versioni](https://github.com/Cojinsky/kansoui.koplugin/releases)
 
@@ -36,3 +36,7 @@ Per rimuovere Kanso, disabilita l’avvio automatico, chiudi KOReader e sposta l
 ## Licenza
 
 [GNU GPL versione 3](LICENSE) · GPL-3.0-only
+
+## Kanso UI First
+
+Preferire le viste integrate quando esiste un equivalente funzionale. Vedi tutti, apertura libreria dalla Home e da Trasferisci usano la libreria integrata. Conservare il ritorno al menu padre nei sottomenu. Mantenere accesso esplicito a KOReader e delegare ai plugin esterni le funzioni non ancora integrate. Evitare hook invasivi nei menu nativi.
