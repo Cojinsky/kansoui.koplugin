@@ -34,6 +34,10 @@ return function(self,bb,x,y)
     local unit=Screen:scaleBySize(100)/100
     local function X(n) return x+round(n*a) end
     local function Y(n) return y+round(n*b) end
+    self.touchRegions={}
+    local function hit(action,u,v,w,h,index)
+        self.touchRegions[#self.touchRegions+1]={action=action,x=X(u),y=Y(v),w=X(u+w)-X(u),h=Y(v+h)-Y(v),index=index}
+    end
     local function rect(u,v,w,h,c)
         if w>0 and h>0 then bb:paintRect(X(u),Y(v),math.max(1,X(u+w)-X(u)),math.max(1,Y(v+h)-Y(v)),c or B) end
     end
@@ -230,6 +234,7 @@ return function(self,bb,x,y)
             line(376+u*9,20+v*9,376+u*12,20+v*12,B)
         end
         label(light.."%",397,21,65,17,"tfont")
+        hit("light",357,0,108,41)
     end
     local ready,charge=pcall(function()
         if Device:hasBattery() then return limit(Device:getPowerDevice():getCapacity()) end
@@ -241,6 +246,7 @@ return function(self,bb,x,y)
         label(charge.."%",511,21,63,17,"tfont")
     end
     if self.wifi~=nil then
+        hit("wifi",570,0,57,41)
         for radius=7,19,6 do
             for i=-16,16 do
                 local angle=i*math.pi/64
@@ -254,6 +260,7 @@ return function(self,bb,x,y)
             line(583,10,604,31,B)
         end
     end
+    hit("menu",0,0,350,41)
     rect(22,41,676,1)
     local greeting=now.hour<6 and "Buonanotte" or now.hour<18 and "Buongiorno" or "Buonasera"
     local who=G_reader_settings:readSetting("kanso_name","")
@@ -262,6 +269,8 @@ return function(self,bb,x,y)
     local l,r=split("«"..self.quote:gsub("è","È"):gsub("à","À"):gsub("ì","Ì"):gsub("ò","Ò"):gsub("ù","Ù"):gsub("é","É").."»")
     label(l:upper(),506,r=="" and 86 or 76,181,12,"tfont",true)
     label(r:upper(),506,94,181,12,"tfont",true)
+    hit("quote",501,61,191,47)
+    hit("star",650,108,42,23)
     local fav=G_reader_settings:readSetting("kanso_stars",{})[self.quote]
     rect(667,108,17,18,fav and B or W);box(667,108,17,18);rect(669,124,13,3,W)
     line(667,126,675,120,B);line(675,120,683,126,B)
@@ -269,6 +278,8 @@ return function(self,bb,x,y)
     rect(344,139,353,1)
     local h=self.hero
     if h then
+        hit("hero",22,150,570,285)
+        hit("info",600,365,90,60)
         image(h,104,161,173,263,true)
         local heading=cleanTitle(h)
         if #heading>15 then
@@ -293,6 +304,7 @@ return function(self,bb,x,y)
         bb:paintCircle(X(636),Y(393),round(17*scale),B,math.max(1,round(3*scale)))
         label("i",611,392,50,21,serif,true)
     else
+        hit("browseRoot",213,334,294,57)
         label("La tua prossima lettura",30,234,660,33,serif,true)
         label("Apri un libro per ritrovarlo qui.",30,286,660,19,"cfont",true)
         rect(213,334,294,57);label("Apri la libreria",213,362,294,22,serif,true,W)
@@ -309,6 +321,9 @@ return function(self,bb,x,y)
         end
     end
     label("Vedi tutti  ›",515,471,181,19,serif,true)
+    hit("browse",515,447,181,48)
+    if self.num>1 then hit("prev",340,447,55,48) end
+    if self.num<self.pages then hit("next",455,447,55,48) end
     local N=#self.shelves
     local paged=N>12
     local first=paged and floor((self.tab-1)/10)*10+1 or 1
@@ -319,8 +334,9 @@ return function(self,bb,x,y)
     local hits={}
     self.shelfHits=hits
     self.shelfBottom=550+extra
-    local function hit(left,top,width,height,index)
+    local function shelfHit(left,top,width,height,index)
         hits[#hits+1]={x=left,y=top,w=width,h=height,index=index}
+        hit("shelf",left,top,width,height,index)
     end
     if paged then
         for side=0,1 do
@@ -329,7 +345,7 @@ return function(self,bb,x,y)
             if target>=1 and target<=N then
                 box(u,497,46,43+extra)
                 label(side==0 and "‹" or "›",u,518+extra/2,46,27,serif,true)
-                hit(u,495,46,55+extra,target)
+                shelfHit(u,495,46,55+extra,target)
             end
         end
     end
@@ -343,7 +359,7 @@ return function(self,bb,x,y)
         local v=497+row*44
         if sel then rect(u,v,tw,43) else box(u,v,tw,43) end
         label(N==0 and "Libreria" or self.shelves[j].name,u+4,v+21,tw-8,18,serif,true,sel and W or B)
-        if N>0 then hit(u,v-2,tw,row==0 and extra>0 and 44 or 55,j) end
+        if N>0 then shelfHit(u,v-2,tw,row==0 and extra>0 and 44 or 55,j) end
     end
     local function seriesCard(v,u,top,height)
         local total=#v.volumes
@@ -379,6 +395,7 @@ return function(self,bb,x,y)
         label("Serie  ›",u,823,156,13,"cfont",true)
     end
     for i,v in ipairs(self.visible) do
+        hit("book",26+(i-1)*170,555+extra,156,275-extra,i)
         if v.volumes then
             seriesCard(v,26+(i-1)*170,555+extra,211-extra)
         else
@@ -393,6 +410,7 @@ return function(self,bb,x,y)
     rect(22,835,676,2);rect(22,841,676,1)
     for i,s in ipairs({"Home","Libreria","RSS","Trasferisci","Statistiche","Opzioni"}) do
         local u=(i-1)*120
+        hit("dock",u,854,120,76,i-1)
         local col=i==1 and W or B
         if i==1 then rect(u,854,120,76) else box(u,854,120,76) end
         for _,path in ipairs(icons[i]) do

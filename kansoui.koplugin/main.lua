@@ -528,7 +528,11 @@ function Home:page(n)
     self:refresh(true)
 end
 function Home:refresh(clean)
-    if self.owner.home==self then UI:setDirty(self,clean and "flashui" or "ui");self:queue() end
+    if self.owner.home==self then
+        self.cleanRevision=clean and ((self.rev or 0)+1) or nil
+        UI:setDirty(self,clean and "flashui" or "ui")
+        self:queue()
+    end
 end
 -- Independent, coalesced partial updates; never wait for series counts.
 function Home:backgroundPaint(rev,kind)
@@ -540,9 +544,9 @@ function Home:backgroundPaint(rev,kind)
         if self.closed or rev~=self.rev then return end
         self.paintPending[kind]=nil
         local d=self.dimen
-        local y=kind=="counts" and .50 or .09
-        local bottom=.96
-        if self.popup then y=.12;bottom=.95 end
+        local y=kind=="counts" and 550/930 or 150/930
+        local bottom=835/930
+        if self.popup then y=math.min(y,self.popup.y/930);bottom=math.max(bottom,(self.popup.y+self.popup.h+8)/930) end
         UI:setDirty(self,"ui",Geom:new{x=0,y=math.floor(d.h*y),w=d.w,h=math.ceil(d.h*(bottom-y))})
     end)
 end
@@ -553,6 +557,7 @@ end
 function Home:queue()
     self.rev=(self.rev or 0)+1
     local rev=self.rev
+    self.coverBatchChanged=false
     local todo,keep={},{}
     local function add(v)
         if not v or v.dir or keep[v.path] then return end
@@ -587,6 +592,9 @@ function Home:queue()
     while trim() do end
     if S:isTrue("kanso_text") then self:countSeries(rev);return end
     local function finish()
+        if self.cleanRevision==rev and self.coverBatchChanged then
+            self:backgroundPaint(rev,"covers")
+        end
         self:countSeries(rev)
         -- Warm at most one additional volume per idle shelf, without repainting.
         if self.popup then return end
@@ -622,7 +630,10 @@ function Home:queue()
                 end)
             end)
             self.cache[path]=ok and b or nil
-            if ok and b then self:backgroundPaint(rev,"covers") else log.warn("Kanso cover unavailable",path,b) end
+            if ok and b then
+                self.coverBatchChanged=true
+                if self.cleanRevision~=rev then self:backgroundPaint(rev,"covers") end
+            else log.warn("Kanso cover unavailable",path,b) end
             while trim() do end
         end
         if #todo>0 then UI:scheduleIn(0.03,batch) else finish() end
@@ -747,37 +758,33 @@ function Home:options()
     menu("Kanso UI · "..version,rows)
 end
 function Home:touch(g,hold)
-    local x,y=g.pos.x*720/self.dimen.w,g.pos.y*930/self.dimen.h
-    if self.popup then return self:seriesTouch(x,y,hold) end
-    if y<125 and x>470 then
+    local px,py=g.pos.x,g.pos.y
+    if self.popup then return self:seriesTouch(px*720/self.dimen.w,py*930/self.dimen.h,hold) end
+    local region
+    for _,r in ipairs(self.touchRegions or {}) do
+        if px>=r.x and px<r.x+r.w and py>=r.y and py<r.y+r.h then region=r;break end
+    end
+    if not region then return end
+    local action,i=region.action,region.index
+    if action=="wifi" or action=="light" then
+        self.fm:handleEvent(Event:new(action=="wifi" and "ToggleWifi" or "ShowFlDialog"))
+    elseif action=="menu" then self:showTopMenu()
+    elseif action=="quote" or action=="star" then
         if hold then note(self.quote)
-        elseif x>=650 then
+        elseif action=="star" then
             local t=S:readSetting("kanso_stars",{})
             t[self.quote]=not t[self.quote] or nil;S:saveSetting("kanso_stars",t)
         else self:quoteNext() end
-        UI:setDirty(self,"ui")
-    elseif y<145 then self:showTopMenu()
-    elseif y<445 then self:open(self.hero,hold or (x>=590 and y>340))
-    elseif y<495 then
-        if x>=340 and x<510 then
-            if x<395 and self.num>1 then self:onPrev()
-            elseif x>=455 and self.num<self.pages then self:onNext() end
-        else self:browse(self.folder) end
-    elseif self.shelfHits and y<self.shelfBottom then
-        for _,r in ipairs(self.shelfHits) do
-            if x>=r.x and x<r.x+r.w and y>=r.y and y<r.y+r.h then
-                self:selectTab(r.index)
-                break
-            end
-        end
-    elseif y<550 then
-        local i=math.floor((x-22)*self.count/676)+self.start
-        if self.shelves[i] then self:selectTab(i) end
-    elseif y<850 then
-        local v=self.visible[math.floor((x-20)/170)+1]
-        if v then self:open(v,hold) end
-    else
-        local i=math.floor(x/120)
+        local d=self.dimen
+        UI:setDirty(self,"ui",Geom:new{x=math.floor(d.w*500/720),y=math.floor(d.h*60/930),w=math.ceil(d.w*200/720),h=math.ceil(d.h*72/930)})
+    elseif action=="hero" or action=="info" then self:open(self.hero,hold or action=="info")
+    elseif action=="browse" then self:browse(self.folder)
+    elseif action=="browseRoot" then self:browse(self.root)
+    elseif action=="prev" then self:onPrev()
+    elseif action=="next" then self:onNext()
+    elseif action=="shelf" then if i~=self.tab then self:selectTab(i) end
+    elseif action=="book" then if self.visible[i] then self:open(self.visible[i],hold) end
+    elseif action=="dock" then
         if i==0 then self:quoteNext();self:reload()
         elseif i==1 then self:browse(self.root)
         elseif i==2 then self:rss()
