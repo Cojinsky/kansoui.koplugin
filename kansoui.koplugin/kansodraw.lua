@@ -472,7 +472,7 @@ return function(self,bb,x,y)
         for i,row in ipairs(panel.rows) do
             local top=v+68+(i-1)*layout.row
             label(row[1],u+24,top+layout.row/2,w-80,19,"cfont")
-            label("›",u+w-42,top+layout.row/2,24,24,"cfont",true)
+            label(row.choice and "⌄" or "›",u+w-42,top+layout.row/2,24,24,"cfont",true)
             rect(u+16,top+layout.row,w-32,1,BB.Color8(195))
             hit("panelRow",u,top,w,layout.row,i)
         end

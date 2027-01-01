@@ -744,6 +744,15 @@ function Home:transfer()
     rows[#rows+1]={"Torna a KOReader",function() self:onBack() end}
     self:showDockPanel(4,"Trasferisci",rows)
 end
+function Home:chooseOption(row,after)
+    local chooser=require("kansuchoice")
+    chooser.show(UI,Dialog,row.choice,function(value)
+        row.choice.set(value)
+        S:flush()
+        if self.closed then return end
+        if after then after() end
+    end)
+end
 function Home:optionRows()
     local function switch(k) S:saveSetting(k,not S:isTrue(k));S:flush();if k=="kanso_text" then self:refresh() end end
     local function state(k) return S:isTrue(k) and "Sì" or "No" end
@@ -773,10 +782,9 @@ function Home:optionRows()
             table.sort(t);note(#t>0 and table.concat(t,"\n\n") or "Tocca il segnalibro per salvare una frase.")
         end},
         {"Ordina scaffali…",function() self:sortShelves() end},
-        {"Progressi Libreria · "..S:readSetting("kanso_library_progress","Pagine"),function()
-            local modes={Pagine="Barra",Barra="Percentuale",Percentuale="Pagine"}
-            S:saveSetting("kanso_library_progress",modes[S:readSetting("kanso_library_progress","Pagine")] or "Pagine");S:flush();self:refresh(true)
-        end},
+        require("kansuchoice").row("Progressi Libreria",S:readSetting("kanso_library_progress","Pagine"),
+            {{"Pagine","Pagine"},{"Barra","Barra"},{"Percentuale","Percentuale"}},
+            function(value) S:saveSetting("kanso_library_progress",value) end),
         {"Ordina Dock…",function()
             local rows={}
             local lib=require("kansolibrary")
@@ -791,7 +799,8 @@ function Home:optionRows()
             self.cache={};self.coverAge={};D.coverCache=self.cache;D.coverAge=self.coverAge;require("kansocovercache").clear();self:reload()
         end},
         {"Chiudi Kanso UI",function() self.owner:closeKanso() end},
-        {"Dopo comandi rapidi · "..((S:readSetting("kanso_quick_return") == false) and "Lettura" or "Menu"),function() S:saveSetting("kanso_quick_return",(S:readSetting("kanso_quick_return") == false));S:flush() end},
+        require("kansuchoice").row("Dopo comandi rapidi",S:readSetting("kanso_quick_return")==false and "Lettura" or "Menu",
+            {{"Lettura","Lettura"},{"Menu","Menu"}},function(value) S:saveSetting("kanso_quick_return",value=="Menu") end),
     }
 end
 function Home:options()
@@ -814,6 +823,17 @@ function Home:touch(g,hold)
         if action=="panelClose" then self:closeDockPanel();return end
         if action=="panelRow" then
             local row=self.dockPanel.rows[i]
+            if row and row.choice then
+                local panel=self.dockPanel
+                self:chooseOption(row,function()
+                    if self.dockPanel==panel then
+                        panel.rows=self:optionRows()
+                        panel.rows[#panel.rows+1]={"Chiudi",function() end}
+                        UI:setDirty(self,"flashui",self.dimen)
+                    end
+                end)
+                return
+            end
             self:closeDockPanel()
             if row then safe(row[2]) end
             return
@@ -908,7 +928,12 @@ function Home:showTopMenu()
             item[#item+1]={text_func=function() return home:optionRows()[idx][1] end,
                 keep_menu_open=true,callback=function(m)
                     if closing then UI:nextTick(function() if not home.closed then safe(row[2]) end end);return end
-                    safe(home:optionRows()[idx][2])
+                    local current=home:optionRows()[idx]
+                    if current.choice then
+                        home:chooseOption(current,function() if m and m.updateItems then m:updateItems() end end)
+                        return
+                    end
+                    safe(current[2])
                     if not home.closed and m and m.updateItems then m:updateItems() end
                 end}
         end
