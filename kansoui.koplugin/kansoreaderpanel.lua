@@ -82,23 +82,10 @@ function Panel:paintTo(bb,x,y)
         {{{-2,-11},{-12,-11},{-12,11},{-2,11}},{{-5,0},{12,0}},{{5,-7},{12,0},{5,7}}}
     }
     local function glyph(i,cx,cy)
-        local unit=math.min(w/720,h/360)
-        for _,path in ipairs(paths[i]) do
-            for j=2,#path do
-                local a,b=path[j-1],path[j]
-                local steps=math.max(1,math.ceil(math.max(math.abs(b[1]-a[1]),math.abs(b[2]-a[2]))*unit))
-                for k=0,steps do
-                    local t=k/steps
-                    local px=math.floor(X(cx)+(a[1]+(b[1]-a[1])*t)*unit)
-                    local py=math.floor(Y(cy)+(a[2]+(b[2]-a[2])*t)*unit)
-                    local thick=math.max(1,math.floor(unit*1.7))
-                    bb:paintRect(px,py,thick,thick,B)
-                end
-            end
-        end
+        require("kansoicons").draw(bb,X(cx),Y(cy),math.min(w/720,h/360),i,i==2 and self.bookmarked)
     end
 
-        for i=1,6 do local cx=60+(i-1)*120;local radius=math.floor(math.min(w/720,h/360)*34);bb:paintCircle(X(cx),Y(185),radius,B,math.max(1,math.floor(w/720*1.5)));glyph(i,cx,185) end
+        for i=1,6 do local cx=60+(i-1)*120;local radius=math.floor(math.min(w/720,h/360)*34);bb:paintCircle(X(cx),Y(185),radius,B,math.max(1,math.floor(w/720*2.5)));glyph(i,cx,185) end
         label("⌃",20,329,65,28,true)
         local ok,battery=pcall(function() return Device:getPowerDevice():getCapacity() end)
         label(os.date("%H:%M")..(ok and ("  ·  "..battery.."%") or ""),490,329,210,20,true)
@@ -142,35 +129,16 @@ function Panel:paintTo(bb,x,y)
         {{{-2,-11},{-12,-11},{-12,11},{-2,11}},{{-5,0},{12,0}},{{5,-7},{12,0},{5,7}}}
     }
     local function glyph(i,cx,cy)
-        local unit=math.min(w/720,h/360)
-        for _,path in ipairs(paths[i]) do
-            for j=2,#path do
-                local a,b=path[j-1],path[j]
-                local steps=math.max(1,math.ceil(math.max(math.abs(b[1]-a[1]),math.abs(b[2]-a[2]))*unit))
-                for k=0,steps do
-                    local t=k/steps
-                    local px=math.floor(X(cx)+(a[1]+(b[1]-a[1])*t)*unit)
-                    local py=math.floor(Y(cy)+(a[2]+(b[2]-a[2])*t)*unit)
-                    local thick=math.max(1,math.floor(unit*1.7))
-                    bb:paintRect(px,py,thick,thick,B)
-                end
-            end
-        end
+        require("kansoicons").draw(bb,X(cx),Y(cy),math.min(w/720,h/360),i,i==2 and self.bookmarked)
     end
     for i=1,6 do
         local cx=222+(i-1)*65
         local radius=math.floor(math.min(w/720,h/360)*23)
-        bb:paintCircle(X(cx),Y(239),radius,B,math.max(1,math.floor(w/720*1.5)))
+        bb:paintCircle(X(cx),Y(239),radius,B,math.max(1,math.floor(w/720*2.5)))
         glyph(i,cx,239)
-        if i==2 and self.bookmarked then
-            local unit=math.min(w/720,h/360)
-            for yy=-9,8 do
-                local half=yy<=4 and 5 or math.max(0,9-yy)
-                bb:paintRect(math.floor(X(cx)-half*unit),math.floor(Y(239)+yy*unit),math.max(1,math.floor(2*half*unit)),math.max(1,math.ceil(unit)),B)
-            end
-        end
+
     end
-    bb:paintBorder(X(586),Y(216),X(114)-X(0),Y(46)-Y(0),math.max(1,math.floor(w/720*1.5)),B)
+    bb:paintBorder(X(586),Y(216),X(114)-X(0),Y(46)-Y(0),math.max(1,math.floor(w/720*2.5)),B)
     glyph(7,607,239)
     label(T("Esci"),625,239,70,19,true)
     label("⌃",20,329,65,28,true)

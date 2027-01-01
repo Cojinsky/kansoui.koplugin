@@ -478,8 +478,10 @@ return function(self,bb,x,y)
         local selected=(self.dockPanel and self.dockPanel.id==id) or (not self.dockPanel and ((self.library and id==2) or (not self.library and id==1)))
         local col=selected and W or B
         if selected then rect(u,854,dw,76) else box(u,854,dw,76) end
+        if id==7 then require("kansoicons").draw(bb,X(u+dw/2),Y(879),scale,8,false,selected) else
         for _,path in ipairs(icons[id]) do
             for j=1,#path-2,2 do line(u+dw/2+path[j],879+path[j+1],u+dw/2+path[j+2],879+path[j+3],col) end
+        end
         end
         label(T(s.name),u+2,911,dw-4,math.min(16,16*dw/120),serif,true,col)
     end
@@ -524,7 +526,8 @@ return function(self,bb,x,y)
         local names={"Wi-Fi","Segnalibri","Luminosità","Modalità notte","Alimentazione","Impostazioni"}
         for i,name in ipairs(names) do
             local cx=(i-.5)*120
-            circle(cx,99,28,BB.Color8(232));glyph(i,cx,99)
+            circle(cx,99,28,B);circle(cx,99,25,W);require("kansoicons").draw(bb,X(cx),Y(99),scale,i)
+            if i==1 and self.wifi==false then line(cx-17,82,cx+17,116,B) end
             local title=T(name);local size=14
             while measure(title,size)>114 and size>11 do size=size-1 end
             label(title,cx-58,139,116,size,"cfont",true)
