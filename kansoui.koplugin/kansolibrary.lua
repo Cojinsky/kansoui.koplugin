@@ -56,14 +56,18 @@ function M.index(items)
     for i,v in ipairs(items) do local k=key(v);if not first[k] then first[k]=i end end
     return first
 end
-function M.dock()
-    local names={"Home","Libreria","RSS","Trasferisci","Statistiche","Opzioni"}
+function M.dockLimit()
+    return math.max(3,math.min(7,math.floor(tonumber(G_reader_settings:readSetting("kanso_dock_limit",6)) or 6)))
+end
+function M.dock(all)
+    local names={"Home","Libreria","RSS","Trasferisci","Statistiche","Opzioni","Cronologia"}
     local order=G_reader_settings:readSetting("kanso_dock_order",{1,2,3,4,5,6})
     local out,seen={{id=1,name=names[1]}},{[1]=true}
     for _,id in ipairs(order) do
         if names[id] and not seen[id] then out[#out+1]={id=id,name=names[id]};seen[id]=true end
     end
     for id,name in ipairs(names) do if not seen[id] then out[#out+1]={id=id,name=name} end end
+    if not all then while #out>M.dockLimit() do table.remove(out) end end
     return out
 end
 return M

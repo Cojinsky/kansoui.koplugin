@@ -789,10 +789,12 @@ function Home:optionRows()
         require("kansuchoice").row("Progressi Libreria",S:readSetting("kanso_library_progress","Pagine"),
             {{"Pagine","Pagine"},{"Barra","Barra"},{"Percentuale","Percentuale"}},
             function(value) S:saveSetting("kanso_library_progress",value) end),
+        require("kansuchoice").row("Numero massimo icone Dock",tostring(require("kansolibrary").dockLimit()),
+            {{"3","3"},{"4","4"},{"5","5"},{"6","6"},{"7","7"}},function(value) S:saveSetting("kanso_dock_limit",tonumber(value)) end),
         {"Ordina Dock…",function()
             local rows={}
             local lib=require("kansolibrary")
-            for i,v in ipairs(lib.dock()) do if v.id~=1 then rows[#rows+1]={v.name,id=v.id} end end
+            for i,v in ipairs(lib.dock(true)) do if v.id~=1 then rows[#rows+1]={v.name,id=v.id} end end
             self:showOrder("Ordina Dock",rows,function()
                 local order={1};for _,v in ipairs(rows) do order[#order+1]=v.id end
                 S:saveSetting("kanso_dock_order",order);S:flush();self:refresh(true)
@@ -903,6 +905,8 @@ function Home:touch(g,hold)
         elseif i==3 then self:transfer()
         elseif i==4 then
             self:statsPanel()
+        elseif i==6 then
+            if self.fm.history and self.fm.history.onShowHist then self.fm.history:onShowHist() else note("Cronologia non disponibile.") end
         else self:options() end
     end
 end

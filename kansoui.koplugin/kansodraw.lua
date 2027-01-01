@@ -26,7 +26,8 @@ local icons={
  {{-11,1,-7,2,-3,5,-2,10},{-11,-9,-4,-8,2,-5,7,0,10,10},{-11,9,-9,9}},
  {{0,-13,0,5},{-8,-3,0,5,8,-3},{-12,5,-12,12,12,12,12,5}},
  {{-12,12,-12,2,-7,2,-7,12,-1,12,-1,-5,4,-5,4,12,9,12,9,-12,14,-12,14,12,-12,12}},
- {{-13,-8,13,-8},{-13,0,13,0},{-13,8,13,8},{-6,-11,-6,-5},{6,-3,6,3},{-3,5,-3,11}}
+ {{-13,-8,13,-8},{-13,0,13,0},{-13,8,13,8},{-6,-11,-6,-5},{6,-3,6,3},{-3,5,-3,11}},
+ {{-12,-3,-9,-10,0,-13,9,-10,13,-2,10,8,2,13,-7,10,-12,4},{-12,-12,-12,-3,-4,-3},{0,-8,0,1,6,5}}
 }
 return function(self,bb,x,y)
     local a,b=self.dimen.w/720,self.dimen.h/930
@@ -440,17 +441,19 @@ return function(self,bb,x,y)
     if #self.visible==0 then label(self.ok and "Nessun libro in questa cartella" or "Cartella non accessibile",25,680+extra/2,670,20,"cfont",true) end
     end
     rect(22,835,676,2);rect(22,841,676,1)
-    for i,s in ipairs(require("kansolibrary").dock()) do
-        local u=(i-1)*120
+    local dock=require("kansolibrary").dock()
+    local dw=720/#dock
+    for i,s in ipairs(dock) do
+        local u=(i-1)*dw
         local id=s.id
-        hit("dock",u,854,120,76,id-1)
+        hit("dock",u,854,dw,76,id-1)
         local selected=(self.dockPanel and self.dockPanel.id==id) or (not self.dockPanel and ((self.library and id==2) or (not self.library and id==1)))
         local col=selected and W or B
-        if selected then rect(u,854,120,76) else box(u,854,120,76) end
+        if selected then rect(u,854,dw,76) else box(u,854,dw,76) end
         for _,path in ipairs(icons[id]) do
-            for j=1,#path-2,2 do line(u+60+path[j],879+path[j+1],u+60+path[j+2],879+path[j+3],col) end
+            for j=1,#path-2,2 do line(u+dw/2+path[j],879+path[j+1],u+dw/2+path[j+2],879+path[j+3],col) end
         end
-        label(s.name,u+2,911,116,16,serif,true,col)
+        label(s.name,u+2,911,dw-4,math.min(16,16*dw/120),serif,true,col)
     end
     local panel=self.dockPanel
     if panel then
