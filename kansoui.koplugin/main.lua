@@ -698,16 +698,24 @@ function Home:open(v,info)
         local bit=self.fm.bookinfoit
         if bit and bit.open then bit:open(v.path) else self.fm.bookinfo:show(v.path) end
     else
-        local suspended=false
-        local ok,err=xpcall(function()
-            if UI.setSuspendRepaints and UI.getSuspendRepaints and not UI:getSuspendRepaints() then
-                UI:setSuspendRepaints(true,3);suspended=true
+        local path=v.path
+        UI:close(self)
+        UI:nextTick(function()
+            local Reader=require("apps/reader/readerui")
+            Reader:showReader(path)
+            local function clean(attempt)
+                local reader=Reader.instance
+                if reader and reader.document and UI:getTopmostVisibleWidget()==reader then
+                    UI:setDirty("all","full")
+                    UI:scheduleIn(.45,function()
+                        if Reader.instance==reader and UI:getTopmostVisibleWidget()==reader then UI:setDirty("all","full") end
+                    end)
+                elseif attempt<20 then
+                    UI:scheduleIn(.25,function() clean(attempt+1) end)
+                end
             end
-            UI:close(self)
-            require("apps/reader/readerui"):showReader(v.path)
-        end,debug.traceback)
-        if suspended then UI:setSuspendRepaints(false) end
-        if not ok then error(err) end
+            UI:nextTick(function() clean(1) end)
+        end)
     end
 end
 function Home:showLibrary()
@@ -729,10 +737,10 @@ end
 function Home:doubleRefresh()
     self.flashSequence=(self.flashSequence or 0)+1
     local seq=self.flashSequence
-    UI:setDirty(self,"flashui")
+    UI:setDirty(self,"full")
     UI:scheduleIn(.35,function()
         if self.closed or self.flashSequence~=seq or self.sleeping or UI:getTopmostVisibleWidget()~=self then return end
-        UI:setDirty(self,"flashui")
+        UI:setDirty(self,"full")
     end)
 end
 function Home:refreshPanel()
