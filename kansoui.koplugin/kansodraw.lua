@@ -427,13 +427,39 @@ return function(self,bb,x,y)
         local u=(i-1)*120
         local id=s.id
         hit("dock",u,854,120,76,id-1)
-        local selected=(self.library and id==2) or (not self.library and id==1)
+        local selected=(self.dockPanel and self.dockPanel.id==id) or (not self.dockPanel and ((self.library and id==2) or (not self.library and id==1)))
         local col=selected and W or B
         if selected then rect(u,854,120,76) else box(u,854,120,76) end
         for _,path in ipairs(icons[id]) do
             for j=1,#path-2,2 do line(u+60+path[j],879+path[j+1],u+60+path[j+2],879+path[j+3],col) end
         end
         label(s.name,u+2,911,116,16,serif,true,col)
+    end
+    local panel=self.dockPanel
+    if panel then
+        local dockHits={}
+        for _,r in ipairs(self.touchRegions) do if r.action=="dock" then dockHits[#dockHits+1]=r end end
+        self.touchRegions=dockHits
+        local layout=require("kansodockpanel").layout(panel)
+        local u,v,w,h=layout.x,layout.y,layout.w,layout.h
+        rect(u,v,w,h,W)
+        box(u,v,w,h,BB.Color8(80))
+        rect(330,v+10,60,3,BB.Color8(140))
+        for _,path in ipairs(icons[panel.id]) do
+            for j=1,#path-2,2 do line(u+30+path[j],v+40+path[j+1],u+30+path[j+2],v+40+path[j+3],B) end
+        end
+        label(panel.title,u+55,v+40,w-155,22,"cfont")
+        label("× Chiudi",u+w-95,v+40,85,17,"cfont",true)
+        hit("panelClose",u+w-100,v+15,100,50)
+        rect(u+16,v+67,w-32,1,BB.Color8(140))
+        for i,row in ipairs(panel.rows) do
+            local top=v+68+(i-1)*layout.row
+            label(row[1],u+24,top+layout.row/2,w-80,19,"cfont")
+            label("›",u+w-42,top+layout.row/2,24,24,"cfont",true)
+            rect(u+16,top+layout.row,w-32,1,BB.Color8(195))
+            hit("panelRow",u,top,w,layout.row,i)
+        end
+        return
     end
     local p=self.popup
     if p then

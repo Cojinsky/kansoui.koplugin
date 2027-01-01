@@ -325,6 +325,7 @@ function Home:sortShelves()
 end
 
 function Home:reload()
+    self.dockPanel=nil
     self.library=nil
     self:updateWifi()
     local path=S:readSetting("kanso_root") or S:readSetting("home_dir")
@@ -652,7 +653,7 @@ function Home:onCloseWidget()
     UI:setDirty(nil,"ui")
 end
 function Home:onBack()
-    if self.popup then self:leaveSeries() elseif self.library then self:reload() else UI:close(self) end
+    if self.dockPanel then self:closeDockPanel() elseif self.popup then self:leaveSeries() elseif self.library then self:reload() else UI:close(self) end
     return true
 end
 function Home:onHome() return self:onBack() end
@@ -695,11 +696,25 @@ function Home:showLibrary()
     self.items=require("kansolibrary").collect(D,lfs,self.root)
     self:page(1)
 end
+function Home:closeDockPanel()
+    self.dockPanel=nil
+    UI:setDirty(self,"flashui",self.dimen)
+end
+function Home:showDockPanel(id,title,rows)
+    self.popup=nil
+    self.dockPanel={id=id,title=title,rows=rows}
+    UI:setDirty(self,"flashui",self.dimen)
+end
+function Home:statsPanel()
+    self:showDockPanel(5,"Statistiche",{{"Statistiche di lettura",function()
+        if self.fm.statistics then self.fm.statistics:onShowTimeRange() else note("Attiva Statistiche di lettura in KOReader.") end
+    end}})
+end
 function Home:rss()
     local rss=self.fm.newsdownloader or self.fm.news_downloader
     if not rss then note("Attiva News Downloader nel gestore plugin di KOReader e riavvia.");return end
     rss:lazyInitialization()
-    menu("RSS · Notizie",{
+    self:showDockPanel(3,"RSS · Notizie",{
         {"Leggi gli articoli scaricati",function() self:browse(rss.download_dir) end},
         {"Aggiorna i feed",function() require("ui/network/manager"):runWhenOnline(function() rss:loadConfigAndProcessFeedsWithUI() end) end},
         {"Gestisci le fonti",function() require("ui/trapper"):wrap(function() rss:viewFeedList() end) end},
@@ -720,7 +735,7 @@ function Home:transfer()
         rows[#rows+1]={"KindleFetch · Cerca",function() self:onBack();kf:onKindleFetch() end}
     end
     rows[#rows+1]={"Torna a KOReader",function() self:onBack() end}
-    menu("Trasferisci",rows)
+    self:showDockPanel(4,"Trasferisci",rows)
 end
 function Home:optionRows()
     local function switch(k) S:saveSetting(k,not S:isTrue(k));S:flush();if k=="kanso_text" then self:refresh() end end
@@ -773,7 +788,7 @@ function Home:options()
     rows[#rows+1]={"Chiudi",function() end}
     local ok,meta=pcall(dofile,self.owner.path.."/_meta.lua")
     local version=ok and type(meta)=="table" and meta.version or "versione non disponibile"
-    menu("Kanso UI · "..version,rows)
+    self:showDockPanel(6,"Opzioni · "..version,rows)
 end
 function Home:touch(g,hold)
     local px,py=g.pos.x,g.pos.y
@@ -784,6 +799,19 @@ function Home:touch(g,hold)
     end
     if not region then return end
     local action,i=region.action,region.index
+    if self.dockPanel then
+        if action=="panelClose" then self:closeDockPanel();return end
+        if action=="panelRow" then
+            local row=self.dockPanel.rows[i]
+            self:closeDockPanel()
+            if row then safe(row[2]) end
+            return
+        end
+        if action~="dock" then return end
+        local same=self.dockPanel.id==i+1
+        self:closeDockPanel()
+        if same then return end
+    end
     if action=="wifi" or action=="light" then
         self.fm:handleEvent(Event:new(action=="wifi" and "ToggleWifi" or "ShowFlDialog"))
     elseif action=="menu" then self:showTopMenu()
@@ -808,7 +836,7 @@ function Home:touch(g,hold)
         elseif i==2 then self:rss()
         elseif i==3 then self:transfer()
         elseif i==4 then
-            if self.fm.statistics then self.fm.statistics:onShowTimeRange() else note("Attiva Statistiche di lettura in KOReader.") end
+            self:statsPanel()
         else self:options() end
     end
 end
@@ -885,6 +913,7 @@ function Home:showTopMenu()
     return true
 end
 function Home:onKansoswipe(_,g)
+    if self.dockPanel then return true end
     if g.direction=="south" then
         return self:showTopMenu()
     end
