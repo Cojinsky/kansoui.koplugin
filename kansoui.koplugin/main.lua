@@ -759,8 +759,16 @@ function Home:chooseOption(row,after)
     end)
 end
 function Home:optionRows()
-    local function switch(k) S:saveSetting(k,not S:isTrue(k));S:flush();if k=="kanso_text" then self:refresh() end end
-    local function state(k) return S:isTrue(k) and "Sì" or "No" end
+    local function yesno(title,k,invert)
+        local active=S:isTrue(k)
+        if invert then active=not active end
+        return require("kansuchoice").row(title,active and "Sì" or "No",{{"Sì","Sì"},{"No","No"}},function(value)
+            local enabled=value=="Sì"
+            if invert then enabled=not enabled end
+            S:saveSetting(k,enabled)
+            if k=="kanso_text" then self:refresh() end
+        end)
+    end
     return {
         {"Chiudi Kanso UI",function() self.owner:closeKanso() end},
         require("kansuchoice").row("Lingua",S:readSetting("kanso_language","it")=="en" and "English" or "Italiano",{{"Italiano","Italiano"},{"English","English"}},function(value) S:saveSetting("kanso_language",value=="English" and "en" or "it") end),
@@ -780,9 +788,9 @@ function Home:optionRows()
                 S:saveSetting("kanso_root",path);self:reload()
             end})
         end},
-        {"Avvio nel gestore file · "..state("kanso_auto"),function() switch("kanso_auto") end},
-        {"Home alla chiusura del libro · "..(S:isTrue("kanso_no_return") and "No" or "Sì"),function() switch("kanso_no_return") end},
-        {"Solo testo · "..state("kanso_text"),function() switch("kanso_text") end},
+        yesno("Avvio nel gestore file","kanso_auto"),
+        yesno("Home alla chiusura del libro","kanso_no_return",true),
+        yesno("Solo testo","kanso_text"),
         {"Citazioni preferite",function()
             local t={}
             for q in pairs(S:readSetting("kanso_stars",{})) do t[#t+1]=q end
@@ -833,6 +841,7 @@ function Home:touch(g,hold)
             if option then
                 row.choice.set(option[1]);S:flush()
                 panel.rows=self:optionRows()
+                self.dockPanel=panel
             end
         end
         UI:setDirty(self,"flashui",self.dimen)

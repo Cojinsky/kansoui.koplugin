@@ -58,6 +58,27 @@ return function(self,bb,x,y)
         local n=math.max(1,math.ceil(math.max(math.abs(j-u),math.abs(k-v))*scale))
         for i=0,n do rect(u+(j-u)*i/n,v+(k-v)*i/n,2,2,c) end
     end
+    local function measure(s,size)
+        local f=Font:getFace("cfont",math.max(7,round(size*scale/unit))) or Font:getFace("tfont",size)
+        local t=Text:new{text=s,face=f}
+        local width=t:getSize().w/a
+        t:free()
+        return width
+    end
+    local function rounded(u,v,w,h)
+        local r=math.min(7,h/2,w/2)
+        line(u+r,v,u+w-r,v,B);line(u+r,v+h,u+w-r,v+h,B)
+        line(u,v+r,u,v+h-r,B);line(u+w,v+r,u+w,v+h-r,B)
+        for _,q in ipairs({{u+r,v+r,-1,-1},{u+w-r,v+r,1,-1},{u+r,v+h-r,-1,1},{u+w-r,v+h-r,1,1}}) do
+            for j=0,8 do local t=j*math.pi/16;rect(q[1]+q[3]*r*math.cos(t),q[2]+q[4]*r*math.sin(t),1.5,1.5,B) end
+        end
+    end
+    local function closeIcon(u,v)
+        box(u,v,17,17,B);line(u+4,v+4,u+13,v+13,B);line(u+13,v+4,u+4,v+13,B)
+    end
+    local function saveIcon(u,v)
+        box(u,v,17,17,B);box(u+4,v+1,9,6,B);box(u+4,v+10,9,6,B)
+    end
     -- Project two independent faces onto a shared hinge. Only fresh, unrotated
     -- BB8 buffers are indexed directly, never the device framebuffer.
     local function book(item,img,u,v,w,h)
@@ -470,10 +491,12 @@ return function(self,bb,x,y)
         for _,path in ipairs(icons[panel.id]) do
             for j=1,#path-2,2 do line(u+30+path[j],v+40+path[j+1],u+30+path[j+2],v+40+path[j+3],B) end
         end
-        label(L.row(panel.title),u+55,v+40,w-155,22,"cfont")
-        label(T("× Chiudi"),u+w-95,v+40,85,17,"cfont",true)
+        label(L.row(panel.title),u+55,v+40,w-(panel.ordering and 255 or 165),22,"cfont")
+        closeIcon(u+w-94,v+31)
+        label(T("Chiudi"),u+w-70,v+40,62,17,"cfont",true)
         if panel.ordering then
-            label(T("Salva"),u+w-185,v+40,85,17,"cfont",true)
+            saveIcon(u+w-184,v+31)
+            label(T("Salva"),u+w-161,v+40,60,17,"cfont",true)
             hit("orderSave",u+w-190,v+15,90,50)
         end
         hit("panelClose",u+w-100,v+15,100,50)
@@ -481,7 +504,23 @@ return function(self,bb,x,y)
         for i,row in ipairs(panel.rows) do
             local top=v+68+(i-1)*layout.row
             if panel.dropdown==i then rect(u+1,top,w-2,layout.row,BB.Color8(220)) end
-            label(L.row(row[1]),u+24,top+layout.row/2,w-(panel.ordering and 170 or 80),19,"cfont")
+            if row.choice then
+                local name=T(row.choice.title)
+                local value=T(tostring(row.choice.current))
+                for _,option in ipairs(row.choice.options) do if option[1]==row.choice.current then value=T(option[2]);break end end
+                local size=19
+                local available=w-90
+                local nw,vw=measure(name,size),measure(value,size)+16
+                while nw+vw+12>available and size>12 do size=size-1;nw=measure(name,size);vw=measure(value,size)+16 end
+                nw=math.min(nw,math.max(30,available-vw-12))
+                label(name,u+24,top+layout.row/2,nw+2,size,"cfont")
+                local bx=u+24+nw+10
+                local bh=math.min(layout.row-8,size+12)
+                rounded(bx,top+(layout.row-bh)/2,vw,bh)
+                label(value,bx+5,top+layout.row/2,vw-10,size,"cfont",true)
+            else
+                label(L.row(row[1]),u+24,top+layout.row/2,w-(panel.ordering and 170 or 80),19,"cfont")
+            end
             if panel.ordering then
                 label("↑",u+w-125,top+layout.row/2,48,24,"cfont",true)
                 label("↓",u+w-65,top+layout.row/2,48,24,"cfont",true)
@@ -524,8 +563,7 @@ return function(self,bb,x,y)
         end
         label(summary,u+21,v+63,w-100,16,"cfont")
         local cx,cy=u+w-36,v+37
-        line(cx-9,cy-9,cx+9,cy+9,B)
-        line(cx+9,cy-9,cx-9,cy+9,B)
+        closeIcon(cx-9,cy-9)
         rect(u+21,v+79,w-42,1,BB.Color8(165))
         for _,cell in ipairs(p.cells) do
             local x0,y0=cell.x,cell.y

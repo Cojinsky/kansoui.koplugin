@@ -1,4 +1,5 @@
 return {
+    ["Chiudi"]="Close",
     ["Chiudi Kanso UI"]="Close Kanso UI",
     ["Nome nel saluto…"]="Greeting name…",
     ["Cartella degli scaffali…"]="Bookshelf folder…",
