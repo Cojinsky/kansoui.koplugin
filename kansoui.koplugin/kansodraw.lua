@@ -217,6 +217,21 @@ return function(self,bb,x,y)
         box(u,v,w,h)
     end
     rect(0,0,720,930,W)
+    if self.library then
+        label("Libreria",25,35,670,32)
+        label(#self.items.." documenti · "..self.num.." / "..self.pages,25,78,670,18,"cfont")
+        for i,v in ipairs(self.visible) do
+            local u=30+230*((i-1)%3)
+            local top=110+350*floor((i-1)/3)
+            image(v,u+25,top,160,235,false)
+            local l,r=split(v.title)
+            label(l,u,top+257,210,17,serif,true)
+            label(r,u,top+280,210,16,serif,true)
+            hit("book",u,top,210,300,i)
+        end
+        label("‹",25,817,100,30,serif,true);hit("prev",25,790,100,55)
+        label("›",595,817,100,30,serif,true);hit("next",595,790,100,55)
+    else
     local now=os.date("*t")
     local days={"Dom","Lun","Mar","Mer","Gio","Ven","Sab"}
     local months={"gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","dic"}
@@ -388,10 +403,9 @@ return function(self,bb,x,y)
         rect(left+w-bw-1,top+rise-1,bw+2,27,W)
         rect(left+w-bw,top+rise,bw,25,B)
         label(badge,left+w-bw+2,top+rise+12,bw-4,16,serif,true,W)
-        local title1,title2=split(v.title)
-        rect(u,top+height,156,46,B)
-        label(title1,u+4,top+height+(title2=="" and 22 or 12),148,16,serif,true,W)
-        if title2~="" then label(title2,u+4,top+height+33,148,15,serif,true,W) end
+        local title1,title2=split(require("kansolibrary").seriesTitle(v.title))
+        label(title1,u+4,top+height+(title2=="" and 22 or 12),148,16,serif,true)
+        if title2~="" then label(title2,u+4,top+height+33,148,15,serif,true) end
         label("Serie  ›",u,823,156,13,"cfont",true)
     end
     for i,v in ipairs(self.visible) do
@@ -407,16 +421,19 @@ return function(self,bb,x,y)
         end
     end
     if #self.visible==0 then label(self.ok and "Nessun libro in questa cartella" or "Cartella non accessibile",25,680+extra/2,670,20,"cfont",true) end
+    end
     rect(22,835,676,2);rect(22,841,676,1)
-    for i,s in ipairs({"Home","Libreria","RSS","Trasferisci","Statistiche","Opzioni"}) do
+    for i,s in ipairs(require("kansolibrary").dock()) do
         local u=(i-1)*120
-        hit("dock",u,854,120,76,i-1)
-        local col=i==1 and W or B
-        if i==1 then rect(u,854,120,76) else box(u,854,120,76) end
-        for _,path in ipairs(icons[i]) do
+        local id=s.id
+        hit("dock",u,854,120,76,id-1)
+        local selected=(self.library and id==2) or (not self.library and id==1)
+        local col=selected and W or B
+        if selected then rect(u,854,120,76) else box(u,854,120,76) end
+        for _,path in ipairs(icons[id]) do
             for j=1,#path-2,2 do line(u+60+path[j],879+path[j+1],u+60+path[j+2],879+path[j+3],col) end
         end
-        label(s,u+2,911,116,16,serif,true,col)
+        label(s.name,u+2,911,116,16,serif,true,col)
     end
     local p=self.popup
     if p then

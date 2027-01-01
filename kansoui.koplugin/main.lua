@@ -325,6 +325,7 @@ function Home:sortShelves()
 end
 
 function Home:reload()
+    self.library=nil
     self:updateWifi()
     local path=S:readSetting("kanso_root") or S:readSetting("home_dir")
     if not S:readSetting("kanso_root") and exists("/mnt/us/libri","directory") and (not path or path=="/mnt/us" or path=="/mnt/us/documents") then path="/mnt/us/libri" end
@@ -508,11 +509,12 @@ function Home:selectTab(i)
     self:page(1)
 end
 function Home:page(n)
-    self.pages=math.max(1,math.ceil(#self.items/4))
+    local per=self.library and 6 or 4
+    self.pages=math.max(1,math.ceil(#self.items/per))
     self.num=(n-1)%self.pages+1
     self.visible={}
-    for j=1,4 do
-        local v=self.items[(self.num-1)*4+j]
+    for j=1,per do
+        local v=self.items[(self.num-1)*per+j]
         if v then
             folderSeries(v)
             if v.volumes then
@@ -543,11 +545,12 @@ function Home:backgroundPaint(rev,kind)
     UI:scheduleIn(.12,function()
         if self.closed or rev~=self.rev then return end
         self.paintPending[kind]=nil
+        if self.sleeping or UI:getTopmostVisibleWidget()~=self then return end
         local d=self.dimen
-        local y=kind=="counts" and 550/930 or 150/930
+        local y=self.library and 100/930 or (kind=="counts" and 550/930 or 150/930)
         local bottom=835/930
         if self.popup then y=math.min(y,self.popup.y/930);bottom=math.max(bottom,(self.popup.y+self.popup.h+8)/930) end
-        UI:setDirty(self,"ui",Geom:new{x=0,y=math.floor(d.h*y),w=d.w,h=math.ceil(d.h*(bottom-y))})
+        UI:setDirty(self,"flashui",Geom:new{x=0,y=math.floor(d.h*y),w=d.w,h=math.ceil(d.h*(bottom-y))})
     end)
 end
 function Home:backgroundDone(rev,kind,unchanged)
@@ -649,7 +652,7 @@ function Home:onCloseWidget()
     UI:setDirty(nil,"ui")
 end
 function Home:onBack()
-    if self.popup then self:leaveSeries() else UI:close(self) end
+    if self.popup then self:leaveSeries() elseif self.library then self:reload() else UI:close(self) end
     return true
 end
 function Home:onHome() return self:onBack() end
@@ -685,6 +688,12 @@ function Home:open(v,info)
         if suspended then UI:setSuspendRepaints(false) end
         if not ok then error(err) end
     end
+end
+function Home:showLibrary()
+    self.popup=nil
+    self.library=true
+    self.items=require("kansolibrary").collect(D,lfs,self.root)
+    self:page(1)
 end
 function Home:rss()
     local rss=self.fm.newsdownloader or self.fm.news_downloader
@@ -742,6 +751,15 @@ function Home:optionRows()
             table.sort(t);note(#t>0 and table.concat(t,"\n\n") or "Tocca il segnalibro per salvare una frase.")
         end},
         {"Ordina scaffali…",function() self:sortShelves() end},
+        {"Ordina Dock…",function()
+            local rows={}
+            local lib=require("kansolibrary")
+            for i,v in ipairs(lib.dock()) do if v.id~=1 then rows[#rows+1]={text=v.name,id=v.id} end end
+            UI:show(require("ui/widget/sortwidget"):new{title="Ordina Dock",item_table=rows,callback=function()
+                local order={1};for _,v in ipairs(rows) do order[#order+1]=v.id end
+                S:saveSetting("kanso_dock_order",order);S:flush();self:refresh(true)
+            end})
+        end},
         {"Aggiorna scaffali",function()
             for _,b in pairs(self.cache) do if b then b:free() end end
             self.cache={};self.coverAge={};D.coverCache=self.cache;D.coverAge=self.coverAge;require("kansocovercache").clear();self:reload()
@@ -776,7 +794,7 @@ function Home:touch(g,hold)
             t[self.quote]=not t[self.quote] or nil;S:saveSetting("kanso_stars",t)
         else self:quoteNext() end
         local d=self.dimen
-        UI:setDirty(self,"ui",Geom:new{x=math.floor(d.w*500/720),y=math.floor(d.h*60/930),w=math.ceil(d.w*200/720),h=math.ceil(d.h*72/930)})
+        UI:setDirty(self,"flashui",Geom:new{x=math.floor(d.w*500/720),y=math.floor(d.h*60/930),w=math.ceil(d.w*200/720),h=math.ceil(d.h*72/930)})
     elseif action=="hero" or action=="info" then self:open(self.hero,hold or action=="info")
     elseif action=="browse" then self:browse(self.folder)
     elseif action=="browseRoot" then self:browse(self.root)
@@ -786,7 +804,7 @@ function Home:touch(g,hold)
     elseif action=="book" then if self.visible[i] then self:open(self.visible[i],hold) end
     elseif action=="dock" then
         if i==0 then self:quoteNext();self:reload()
-        elseif i==1 then self:browse(self.root)
+        elseif i==1 then self:showLibrary()
         elseif i==2 then self:rss()
         elseif i==3 then self:transfer()
         elseif i==4 then
@@ -872,7 +890,7 @@ function Home:onKansoswipe(_,g)
     end
     if g.direction=="west" or g.direction=="east" then
         local d=g.direction=="west" and 1 or -1
-        if self.popup then return self:turn(d) end
+        if self.popup or self.library then return self:turn(d) end
         if g.pos.y*930/self.dimen.h<(self.shelfBottom or 550) and #self.shelves>0 then self:selectTab((self.tab-1+d)%#self.shelves+1)
         else self:page(self.num+d) end
     end
