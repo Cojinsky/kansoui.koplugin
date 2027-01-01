@@ -66,7 +66,7 @@ return function(self,bb,x,y)
         return width
     end
     local function rounded(u,v,w,h)
-        local r=math.min(7,h/2,w/2)
+        local r=math.min(h/2,w/2)
         line(u+r,v,u+w-r,v,B);line(u+r,v+h,u+w-r,v+h,B)
         line(u,v+r,u,v+h-r,B);line(u+w,v+r,u+w,v+h-r,B)
         for _,q in ipairs({{u+r,v+r,-1,-1},{u+w-r,v+r,1,-1},{u+r,v+h-r,-1,1},{u+w-r,v+h-r,1,1}}) do
@@ -491,10 +491,10 @@ return function(self,bb,x,y)
         for _,path in ipairs(icons[panel.id]) do
             for j=1,#path-2,2 do line(u+30+path[j],v+40+path[j+1],u+30+path[j+2],v+40+path[j+3],B) end
         end
-        label(L.row(panel.title),u+55,v+40,w-(panel.ordering and 255 or 165),22,"cfont")
+        label(L.row(panel.title),u+55,v+40,w-(panel.save and 255 or 165),22,"cfont")
         closeIcon(u+w-94,v+31)
         label(T("Chiudi"),u+w-70,v+40,62,17,"cfont",true)
-        if panel.ordering then
+        if panel.save then
             saveIcon(u+w-184,v+31)
             label(T("Salva"),u+w-161,v+40,60,17,"cfont",true)
             hit("orderSave",u+w-190,v+15,90,50)
@@ -515,11 +515,11 @@ return function(self,bb,x,y)
                 nw=math.min(nw,math.max(30,available-vw-12))
                 label(name,u+24,top+layout.row/2,nw+2,size,"cfont")
                 local bx=u+24+nw+10
-                local bh=math.min(layout.row-8,size+12)
+                local bh=math.min(layout.row-8,size+6)
                 rounded(bx,top+(layout.row-bh)/2,vw,bh)
                 label(value,bx+5,top+layout.row/2,vw-10,size,"cfont",true)
             else
-                label(L.row(row[1]),u+24,top+layout.row/2,w-(panel.ordering and 170 or 80),19,"cfont")
+                label(row.raw and row[1] or L.row(row[1]),u+24,top+layout.row/2,w-(panel.ordering and 170 or 80),19,"cfont")
             end
             if panel.ordering then
                 label("↑",u+w-125,top+layout.row/2,48,24,"cfont",true)

@@ -1,4 +1,8 @@
 return {
+    ["Cartella degli scaffali"]="Bookshelf folder",
+    ["Cartella superiore"]="Parent folder",
+    ["Pagina precedente"]="Previous page",
+    ["Pagina successiva"]="Next page",
     ["Chiudi"]="Close",
     ["Chiudi Kanso UI"]="Close Kanso UI",
     ["Nome nel saluto…"]="Greeting name…",

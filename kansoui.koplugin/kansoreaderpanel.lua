@@ -233,7 +233,7 @@ function Panel:onPanelTap(_,ges)
     if action then
         local ok,err=pcall(action)
         if not ok then log.warn("Kanso panel action",err)
-        elseif quickReturn and G_reader_settings:readSetting("kanso_quick_return") ~= false then
+        elseif quickReturn then
             -- Wait for native modal widgets to close; never reopen over another document.
             local document=r.document
             local attempts=0

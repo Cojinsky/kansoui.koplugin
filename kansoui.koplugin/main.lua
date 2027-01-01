@@ -1,3 +1,4 @@
+local Nav=require("kansonav")
 local L=require("kanso_i18n")
 local T=L.t
 -- SPDX-License-Identifier: GPL-3.0-only
@@ -314,7 +315,7 @@ end
 
 function Home:showOrder(title,rows,save)
     local parent=self.dockPanel
-    local panel={id=6,title=title,rows=rows,parent=parent,ordering=true,save=save}
+    local panel=Nav.child(parent,{id=6,title=title,rows=rows,ordering=true,save=save})
     self.dockPanel=panel
     UI:setDirty(self,"flashui",self.dimen)
 end
@@ -710,7 +711,7 @@ function Home:showLibrary()
 end
 function Home:closeDockPanel()
     local panel=self.dockPanel
-    self.dockPanel=panel and panel.parent or nil
+    if panel and panel.dropdown then panel.dropdown=nil else self.dockPanel=Nav.parent(panel) end
     UI:setDirty(self,"flashui",self.dimen)
 end
 function Home:showDockPanel(id,title,rows)
@@ -758,6 +759,27 @@ function Home:chooseOption(row,after)
         if after then after() end
     end)
 end
+function Home:folderPanel(path,page,parent)
+    parent=parent or self.dockPanel
+    if not exists(path,"directory") then return end
+    local dirs=D.list(lfs,path,true)
+    local count=math.max(1,math.ceil(#dirs/8))
+    page=math.max(1,math.min(page or 1,count))
+    local rows={{path,function() end}}
+    local up=path:gsub("/+$",""):match("^(.*)/[^/]+$")
+    if up then if up=="" then up="/" end;rows[#rows+1]={"Cartella superiore",function() self:folderPanel(up,1,parent) end} end
+    for i=(page-1)*8+1,math.min(page*8,#dirs) do
+        local name=dirs[i].name
+        local target=path:gsub("/+$","").."/"..name
+        rows[#rows+1]={name,function() self:folderPanel(target,1,parent) end,raw=true}
+    end
+    if page>1 then rows[#rows+1]={"Pagina precedente",function() self:folderPanel(path,page-1,parent) end} end
+    if page<count then rows[#rows+1]={"Pagina successiva",function() self:folderPanel(path,page+1,parent) end} end
+    self.dockPanel=Nav.child(parent,{id=6,title="Cartella degli scaffali",rows=rows,folder=true,save=function()
+        if exists(path,"directory") then S:saveSetting("kanso_root",path);S:flush();self:reload() end
+    end})
+    UI:setDirty(self,"flashui",self.dimen)
+end
 function Home:optionRows()
     local function yesno(title,k,invert)
         local active=S:isTrue(k)
@@ -783,11 +805,7 @@ function Home:optionRows()
                     end}}}}
             UI:show(d);d:onShowKeyboard()
         end},
-        {"Cartella degli scaffali…",function()
-            UI:show(require("ui/widget/pathchooser"):new{path=self.root,select_file=false,show_files=false,onConfirm=function(path)
-                S:saveSetting("kanso_root",path);self:reload()
-            end})
-        end},
+        {"Cartella degli scaffali…",function() self:folderPanel(self.root) end},
         yesno("Avvio nel gestore file","kanso_auto"),
         yesno("Home alla chiusura del libro","kanso_no_return",true),
         yesno("Solo testo","kanso_text"),
@@ -815,8 +833,6 @@ function Home:optionRows()
             for _,b in pairs(self.cache) do if b then b:free() end end
             self.cache={};self.coverAge={};D.coverCache=self.cache;D.coverAge=self.coverAge;require("kansocovercache").clear();self:reload()
         end},
-        require("kansuchoice").row("Dopo comandi rapidi",S:readSetting("kanso_quick_return")==false and "Lettura" or "Menu",
-            {{"Lettura","Lettura"},{"Menu","Menu"}},function(value) S:saveSetting("kanso_quick_return",value=="Menu") end),
     }
 end
 function Home:options()
@@ -864,7 +880,8 @@ function Home:touch(g,hold)
             local panel=self.dockPanel
             self:closeDockPanel()
             safe(panel.save)
-            self.dockPanel=panel.parent
+            self.dockPanel=Nav.parent(panel)
+            if self.dockPanel and self.dockPanel.id==6 then self.dockPanel.rows=self:optionRows() end
             UI:setDirty(self,"flashui",self.dimen)
             return
         end
@@ -872,12 +889,13 @@ function Home:touch(g,hold)
             local panel=self.dockPanel
             local row=panel.rows[i]
             if panel.ordering then return end
+            if panel.folder then if row then safe(row[2]) end;return end
             if row and row.choice then
                 panel.dropdown=i
                 UI:setDirty(self,"flashui",self.dimen)
                 return
             end
-            if panel.id==6 and row and (row[1]=="Ordina Dock…" or row[1]=="Ordina scaffali…") then
+            if panel.id==6 and row and (row[1]=="Ordina Dock…" or row[1]=="Ordina scaffali…" or row[1]=="Cartella degli scaffali…" or row[1]=="Nome nel saluto…" or row[1]=="Citazioni preferite") then
                 safe(row[2]);return
             end
             self:closeDockPanel()
@@ -886,7 +904,8 @@ function Home:touch(g,hold)
         end
         if action~="dock" then return end
         local same=self.dockPanel.id==i+1
-        self:closeDockPanel()
+        self.dockPanel=nil
+        UI:setDirty(self,"flashui",self.dimen)
         if same then return end
     end
     if action=="wifi" or action=="light" then
