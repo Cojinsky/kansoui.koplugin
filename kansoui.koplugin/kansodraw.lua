@@ -227,7 +227,15 @@ return function(self,bb,x,y)
             local l,r=split(v.title)
             label(l,u,top+257,210,17,serif,true)
             label(r,u,top+280,210,16,serif,true)
-            hit("book",u,top,210,300,i)
+            local mode=G_reader_settings:readSetting("kanso_library_progress","Pagine")
+            local progress,pages,ratio=require("kansoprogress").describe(v)
+            label(progress,u,top+302,210,15,"cfont",true)
+            if mode~="Percentuale" and pages then label(pages,u,top+322,210,14,"cfont",true) end
+            if mode=="Barra" and ratio then
+                rect(u+35,top+335,140,4,BB.Color8(190))
+                if ratio>0 then rect(u+35,top+335,math.max(1,140*ratio),4,B) end
+            end
+            hit("book",u,top,210,340,i)
         end
         label("‹",12,817,40,30,serif,true);hit("prev",12,790,40,45)
         label("›",668,817,40,30,serif,true);hit("next",668,790,40,45)

@@ -220,6 +220,7 @@ end
 function Home:loadBook(item)
     item.title=displayStem(item.name)
     item.line1="Da iniziare"
+    item.r,item.line2,item.pages,item.completed=nil,nil,nil,false
     if item.dir then item.title=item.name;return end
     pcall(function()
         if BL.hasBookBeenOpened(item.path) then
@@ -228,6 +229,8 @@ function Home:loadBook(item)
             if props.title and props.title~="" then item.title=props.title end
             item.author=props.authors
             item.r,item.line1,item.line2,item.pages=D.read(s)
+            local summary=s:readSetting("summary")
+            item.completed=type(summary)=="table" and summary.status=="complete"
         end
     end)
     -- Only read the entry for this exact path. Prefer local metadata.
@@ -770,6 +773,10 @@ function Home:optionRows()
             table.sort(t);note(#t>0 and table.concat(t,"\n\n") or "Tocca il segnalibro per salvare una frase.")
         end},
         {"Ordina scaffali…",function() self:sortShelves() end},
+        {"Progressi Libreria · "..S:readSetting("kanso_library_progress","Pagine"),function()
+            local modes={Pagine="Barra",Barra="Percentuale",Percentuale="Pagine"}
+            S:saveSetting("kanso_library_progress",modes[S:readSetting("kanso_library_progress","Pagine")] or "Pagine");S:flush();self:refresh(true)
+        end},
         {"Ordina Dock…",function()
             local rows={}
             local lib=require("kansolibrary")
