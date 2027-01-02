@@ -65,13 +65,14 @@ return function(self,bb,x,y)
         t:free()
         return width
     end
-    local function rounded(u,v,w,h)
+    local function rounded(u,v,w,h,c)
+        c=c or B
         local r=math.min(h/2,w/2)
-        line(u+r,v,u+w-r,v,B);line(u+r,v+h,u+w-r,v+h,B)
-        line(u,v+r,u,v+h-r,B);line(u+w,v+r,u+w,v+h-r,B)
+        line(u+r,v,u+w-r,v,c);line(u+r,v+h,u+w-r,v+h,c)
+        line(u,v+r,u,v+h-r,c);line(u+w,v+r,u+w,v+h-r,c)
         for _,q in ipairs({{u+r,v+r,-1,-1},{u+w-r,v+r,1,-1},{u+r,v+h-r,-1,1},{u+w-r,v+h-r,1,1}}) do
             local px,py=q[1]+q[3]*r,q[2]
-            for j=1,16 do local t=j*math.pi/32;local x,y=q[1]+q[3]*r*math.cos(t),q[2]+q[4]*r*math.sin(t);line(px,py,x,y,B);px,py=x,y end
+            for j=1,16 do local t=j*math.pi/32;local x,y=q[1]+q[3]*r*math.cos(t),q[2]+q[4]*r*math.sin(t);line(px,py,x,y,c);px,py=x,y end
         end
     end
     local function closeIcon(u,v)
@@ -494,7 +495,9 @@ return function(self,bb,x,y)
         hit("dock",u,854,dw,76,id-1)
         local selected=(self.dockPanel and self.dockPanel.id==id) or (not self.dockPanel and ((self.historyView and id==7) or (self.library and not self.historyView and id==2) or (not self.library and id==1)))
         local col=selected and W or B
-        if selected then rect(u,854,dw,76) else box(u,854,dw,76) end
+        if selected then
+            for yy=0,63 do local rr=10;local dy=math.max(0,rr-yy,yy-(63-rr));local inset=rr-math.sqrt(math.max(0,rr*rr-dy*dy));rect(u+5+inset,860+yy,dw-10-2*inset,1,BB.Color8(65)) end
+        end
         if id==7 then require("kansoicons").draw(bb,X(u+dw/2),Y(879),scale,8,false,selected) else
         for _,path in ipairs(icons[id]) do
             for j=1,#path-2,2 do line(u+dw/2+path[j],879+path[j+1],u+dw/2+path[j+2],879+path[j+3],col) end
@@ -543,8 +546,8 @@ return function(self,bb,x,y)
         local names={"Wi-Fi","Segnalibri","Luminosità","Modalità notte","Alimentazione","Impostazioni"}
         for i,name in ipairs(names) do
             local cx=(i-.5)*120
-            circle(cx,99,28,B);circle(cx,99,25,W);require("kansoicons").draw(bb,X(cx),Y(99),scale,i)
-            if i==1 and self.wifi==false then line(cx-17,82,cx+17,116,B) end
+            circle(cx,99,22,BB.Color8(65));require("kansoicons").draw(bb,X(cx),Y(99),scale*.82,i,false,true,BB.Color8(65))
+            if i==1 and self.wifi==false then line(cx-13,86,cx+13,112,W) end
             local title=T(name);local size=14
             while measure(title,size)>114 and size>11 do size=size-1 end
             label(title,cx-58,139,116,size,"cfont",true)
@@ -565,13 +568,14 @@ return function(self,bb,x,y)
         local layout=require("kansodockpanel").layout(panel)
         local u,v,w,h=layout.x,layout.y,layout.w,layout.h
         rect(u,v,w,h,W)
-        box(u,v,w,h,BB.Color8(80))
+        rounded(u,v,w,h,BB.Color8(190))
         rect(330,v+10,60,3,BB.Color8(140))
         for _,path in ipairs(icons[panel.id]) do
             for j=1,#path-2,2 do line(u+30+path[j],v+40+path[j+1],u+30+path[j+2],v+40+path[j+3],B) end
         end
         label(L.row(panel.title),u+55,v+40,w-(panel.save and 255 or 165),22,"cfont")
-        closeIcon(u+w-94,v+31)
+        rounded(u+w-105,v+22,98,36,BB.Color8(150))
+        line(u+w-91,v+34,u+w-79,v+46,B);line(u+w-79,v+34,u+w-91,v+46,B)
         label(T("Chiudi"),u+w-70,v+40,62,17,"cfont",true)
         if panel.save then
             saveIcon(u+w-184,v+31)
@@ -598,7 +602,12 @@ return function(self,bb,x,y)
                 rounded(bx,top+(layout.row-bh)/2,vw,bh)
                 label(value,bx+5,top+layout.row/2,vw-10,size,"cfont",true)
             else
-                label(row.raw and row[1] or L.row(row[1]),u+24,top+layout.row/2,w-(panel.ordering and 170 or 80),19,"cfont")
+                if row.up then
+                    local cy=top+layout.row/2
+                    for j=0,10 do rect(u+34-j,cy-12+j,2*j+1,1,B) end
+                    rect(u+30,cy-2,9,13,B)
+                end
+                label(row.raw and row[1] or L.row(row[1]),u+(row.up and 55 or 24),top+layout.row/2,w-(panel.ordering and 170 or 100),19,row.up and "NotoSerif-Bold.ttf" or "cfont")
             end
             if panel.ordering then
                 label("↑",u+w-125,top+layout.row/2,48,24,"cfont",true)
@@ -610,6 +619,18 @@ return function(self,bb,x,y)
             end
             rect(u+16,top+layout.row,w-32,1,BB.Color8(195))
             hit("panelRow",u,top,w,layout.row,i)
+        end
+        if panel.folder then
+            local cy=v+68+#panel.rows*layout.row+24
+            for _,dir in ipairs({-1,1}) do
+                local cx=dir==-1 and u+50 or u+w-50
+                local enabled=panel.page+dir>=1 and panel.page+dir<=panel.pages
+                local ink=enabled and B or BB.Color8(190)
+                for j=0,13 do rect(cx+dir*(13-j),cy-j,2,2*j+1,ink) end
+                rect(cx+(dir==-1 and 0 or -15),cy-5,15,11,ink)
+                if enabled then hit(dir==-1 and "folderPrev" or "folderNext",cx-35,cy-22,70,44) end
+            end
+            label(panel.page.." / "..panel.pages,u+100,cy,w-200,19,"cfont",true)
         end
         local selected=panel.dropdown and panel.rows[panel.dropdown]
         if selected and selected.choice then

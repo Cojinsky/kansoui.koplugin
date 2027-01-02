@@ -844,15 +844,13 @@ function Home:folderPanel(path,page,parent,mode)
     page=math.max(1,math.min(page or 1,count))
     local rows={{path,function() end,raw=true}}
     local up=path:gsub("/+$",""):match("^(.*)/[^/]+$")
-    if up and path~="/mnt/us" then if up=="" then up="/" end;rows[#rows+1]={"Cartella superiore",function() self:folderPanel(up,1,parent,mode) end} end
+    if up and path~="/mnt/us" then if up=="" then up="/" end;rows[#rows+1]={"Cartella superiore",function() self:folderPanel(up,1,parent,mode) end,up=true} end
     for i=(page-1)*7+1,math.min(page*7,#dirs) do
         local v=dirs[i]
         local target=v.path
         rows[#rows+1]={v.name,function() self:folderPanel(target,1,parent,mode) end,raw=true}
     end
-    if page>1 then rows[#rows+1]={"Pagina precedente",function() self:folderPanel(path,page-1,parent,mode) end} end
-    if page<count then rows[#rows+1]={"Pagina successiva",function() self:folderPanel(path,page+1,parent,mode) end} end
-    self.dockPanel=Nav.child(parent,{id=library and 2 or 6,title=mode=="add" and "Aggiungi cartella" or "Cartella degli scaffali",rows=rows,folder=true,save=function()
+    self.dockPanel=Nav.child(parent,{id=library and 2 or 6,title=mode=="add" and "Aggiungi cartella" or "Cartella degli scaffali",rows=rows,folder=true,page=page,pages=count,turnPage=function(delta) self:folderPanel(path,page+delta,parent,mode) end,save=function()
         if not exists(path,"directory") then note("Cartella non accessibile");return end
         if mode=="add" then
             local extra=S:readSetting("kanso_extra_roots",{})
@@ -1003,6 +1001,11 @@ function Home:touch(g,hold)
     local action,i=region.action,region.index
     if self.dockPanel then
         if action=="panelClose" then self:closeDockPanel();return end
+        if action=="folderPrev" or action=="folderNext" then
+            local p=self.dockPanel;local d=action=="folderPrev" and -1 or 1
+            if p.folder and p.turnPage and p.page+d>=1 and p.page+d<=p.pages then p.turnPage(d) end
+            return
+        end
         if action=="orderUp" or action=="orderDown" then
             local panel=self.dockPanel
             local j=i+(action=="orderUp" and -1 or 1)

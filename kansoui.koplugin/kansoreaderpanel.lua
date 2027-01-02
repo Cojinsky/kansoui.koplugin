@@ -49,6 +49,12 @@ function Panel:paintTo(bb,x,y)
         local dim=t:getSize()
         t:paintTo(bb,X(a)+(center and math.floor((X(c)-X(0)-dim.w)/2) or 0),Y(b)-math.floor(dim.h/2));t:free()
     end
+    local scale=math.min(w/720,h/360)
+    local gray=BB.Color8(65)
+    local function disk(cx,cy,r)
+        local rr=math.max(1,math.floor(r*scale))
+        for j=-rr,rr do local dx=math.floor(math.sqrt(rr*rr-j*j));bb:paintRect(X(cx)-dx,Y(cy)+j,2*dx+1,1,gray) end
+    end
     rect(0,0,720,360,W)
     if self.home then
         local tabs={"≡","▥","▤","⚙","⚒","⌕","☰"}
@@ -85,7 +91,7 @@ function Panel:paintTo(bb,x,y)
         require("kansoicons").draw(bb,X(cx),Y(cy),math.min(w/720,h/360),i,i==2 and self.bookmarked)
     end
 
-        for i=1,6 do local cx=60+(i-1)*120;local radius=math.floor(math.min(w/720,h/360)*34);bb:paintCircle(X(cx),Y(185),radius,B,math.max(1,math.floor(w/720*2.5)));glyph(i,cx,185) end
+        for i=1,6 do local cx=60+(i-1)*120;disk(cx,185,22);require("kansoicons").draw(bb,X(cx),Y(185),scale*.82,i,false,true,gray) end
         label("⌃",20,329,65,28,true)
         local ok,battery=pcall(function() return Device:getPowerDevice():getCapacity() end)
         label(os.date("%H:%M")..(ok and ("  ·  "..battery.."%") or ""),490,329,210,20,true)
@@ -133,13 +139,21 @@ function Panel:paintTo(bb,x,y)
     end
     for i=1,6 do
         local cx=222+(i-1)*65
-        local radius=math.floor(math.min(w/720,h/360)*23)
-        bb:paintCircle(X(cx),Y(239),radius,B,math.max(1,math.floor(w/720*2.5)))
-        glyph(i,cx,239)
+        disk(cx,239,22)
+        require("kansoicons").draw(bb,X(cx),Y(239),scale*.82,i,i==2 and self.bookmarked,true,gray)
 
     end
-    bb:paintBorder(X(586),Y(216),X(114)-X(0),Y(46)-Y(0),math.max(1,math.floor(w/720*2.5)),B)
-    glyph(7,607,239)
+    local function stroke(a,b,c,d)
+        local n=math.max(1,math.ceil(math.max(math.abs(c-a),math.abs(d-b))*scale))
+        for j=0,n do rect(a+(c-a)*j/n,b+(d-b)*j/n,1.3,1.3,BB.Color8(120)) end
+    end
+    stroke(604,221,682,221);stroke(604,257,682,257)
+    for _,side in ipairs({-1,1}) do
+        local cx=side==-1 and 604 or 682
+        local px,py=cx,221
+        for j=1,32 do local t=-math.pi/2+j*math.pi/32;local xx,yy=cx+side*18*math.cos(t),239+18*math.sin(t);stroke(px,py,xx,yy);px,py=xx,yy end
+    end
+    stroke(601,233,613,245);stroke(613,233,601,245)
     label(T("Esci"),625,239,70,19,true)
     label("⌃",20,329,65,28,true)
     local ok,battery=pcall(function() return Device:getPowerDevice():getCapacity() end)

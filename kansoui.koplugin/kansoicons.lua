@@ -1,8 +1,8 @@
 local BB=require("ffi/blitbuffer")
 local M={}
 local B,W=BB.COLOR_BLACK,BB.COLOR_WHITE
-function M.draw(bb,x,y,s,id,marked,reverse)
-    local ink,paper=reverse and W or B,reverse and B or W
+function M.draw(bb,x,y,s,id,marked,reverse,background)
+    local ink,paper=reverse and W or B,background or (reverse and B or W)
     local function dot(a,b,r,c)
         local cx,cy=x+a*s,y+b*s
         local rr=math.max(1,r*s)
