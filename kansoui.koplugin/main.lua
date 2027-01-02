@@ -712,6 +712,7 @@ function Home:open(v,info)
             local function clean(attempt)
                 local reader=Reader.instance
                 if reader and reader.document and UI:getTopmostVisibleWidget()==reader then
+                    pcall(require("kansofonts").apply,reader)
                     UI:setDirty("all","full")
                     UI:scheduleIn(.45,function()
                         if Reader.instance==reader and UI:getTopmostVisibleWidget()==reader then UI:setDirty("all","full") end
@@ -910,6 +911,30 @@ function Home:quoteSearch()
     end
     show()
 end
+function Home:fontPanel()
+    local parent=self.dockPanel
+    local fonts=require("kansofonts")
+    local function picker(kind,title,root,page)
+        local list=fonts.list()
+        local pages=math.max(1,math.ceil(#list/8))
+        page=math.max(1,math.min(page or 1,pages))
+        local opts={}
+        for i=(page-1)*8+1,math.min(page*8,#list) do opts[#opts+1]={list[i],list[i]} end
+        local key=kind=="ui" and "kanso_ui_font" or "kanso_read_font"
+        local function rebuild() picker(kind,title,root,page) end
+        local rows={require("kansuchoice").row(title,S:readSetting(key,"Predefinito"),opts,function(v) fonts.select(kind,v) end)}
+        if page>1 then rows[#rows+1]={"Pagina precedente",function() picker(kind,title,root,page-1) end} end
+        if page<pages then rows[#rows+1]={"Pagina successiva",function() picker(kind,title,root,page+1) end} end
+        self.dockPanel=Nav.child(root,{id=6,title=title.." · "..page.."/"..pages,rows=rows,quoteSearch=true,rebuild=rebuild})
+        self:refreshPanel()
+    end
+    local root
+    root=Nav.child(parent,{id=6,title="Font",quoteSearch=true,rows={
+        {"Font di sistema Kanso UI",function() picker("ui","Font di sistema Kanso UI",root,1) end},
+        {"Font di lettura",function() picker("read","Font di lettura",root,1) end}
+    }})
+    self.dockPanel=root;self:refreshPanel()
+end
 function Home:optionRows()
     local function yesno(title,k,invert)
         local active=S:isTrue(k)
@@ -924,6 +949,7 @@ function Home:optionRows()
     return {
         {"Chiudi Kanso UI",function() self.owner:closeKanso() end},
         require("kansuchoice").row("Lingua",S:readSetting("kanso_language","it")=="en" and "English" or "Italiano",{{"Italiano","Italiano"},{"English","English"}},function(value) S:saveSetting("kanso_language",value=="English" and "en" or "it") end),
+        {"Font",function() self:fontPanel() end},
         {"Nome nel saluto",function()
             local d
             d=require("ui/widget/inputdialog"):new{title=T("Il tuo nome"),input=S:readSetting("kanso_name",""),
@@ -1035,7 +1061,7 @@ function Home:touch(g,hold)
                 self:refreshPanel()
                 return
             end
-            if panel.id==6 and row and (row[1]=="Ordina Dock…" or row[1]=="Ordina scaffali" or row[1]=="Cartella degli scaffali" or row[1]=="Nome nel saluto" or row[1]=="Citazioni preferite" or row[1]=="Ricerca citazioni…") then
+            if panel.id==6 and row and (row[1]=="Font" or row[1]=="Ordina Dock…" or row[1]=="Ordina scaffali" or row[1]=="Cartella degli scaffali" or row[1]=="Nome nel saluto" or row[1]=="Citazioni preferite" or row[1]=="Ricerca citazioni…") then
                 safe(row[2]);return
             end
             self:closeDockPanel()

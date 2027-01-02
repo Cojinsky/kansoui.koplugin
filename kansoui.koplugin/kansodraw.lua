@@ -48,7 +48,7 @@ return function(self,bb,x,y)
         bb:paintBorder(X(u),Y(v),round(w*a),round(h*b),math.max(1,round(1.4*scale)),c or B)
     end
     local function label(str,u,v,w,size,font,center,col)
-        local f=Font:getFace(font or serif,math.max(7,round(size*scale/unit))) or Font:getFace("tfont",size)
+        local f=require("kansofonts").face(font or serif,math.max(7,round(size*scale/unit))) or require("kansofonts").face("tfont",size)
         local t=Text:new{text=tostring(str or ""):gsub("[\r\n]+"," "),face=f,max_width=round(w*a),fgcolor=col or B}
         local dim=t:getSize()
         t:paintTo(bb,X(u)+(center and floor((round(w*a)-dim.w)/2) or 0),Y(v)-floor(dim.h/2))
@@ -59,7 +59,7 @@ return function(self,bb,x,y)
         for i=0,n do rect(u+(j-u)*i/n,v+(k-v)*i/n,2,2,c) end
     end
     local function measure(s,size)
-        local f=Font:getFace("cfont",math.max(7,round(size*scale/unit))) or Font:getFace("tfont",size)
+        local f=require("kansofonts").face("cfont",math.max(7,round(size*scale/unit))) or require("kansofonts").face("tfont",size)
         local t=Text:new{text=s,face=f}
         local width=t:getSize().w/a
         t:free()
@@ -104,7 +104,7 @@ return function(self,bb,x,y)
             local spine=BB.new(sw,fh,BB.TYPE_BB8)
             spine:fill(W)
             local function printAt(dst,str,cx,cy,limit,size,font,ink)
-                local f=Font:getFace(font,math.max(7,round(size*scale/unit)))
+                local f=require("kansofonts").face(font,math.max(7,round(size*scale/unit)))
                 local t=Text:new{text=tostring(str):gsub("[\r\n]+"," "),face=f,
                     max_width=limit,fgcolor=ink or B}
                 local dim=t:getSize()

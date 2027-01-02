@@ -44,7 +44,7 @@ function Panel:paintTo(bb,x,y)
     local function Y(v) return y+math.floor(v*h/360+.5) end
     local function rect(a,b,c,d,col) bb:paintRect(X(a),Y(b),math.max(1,X(a+c)-X(a)),math.max(1,Y(b+d)-Y(b)),col or B) end
     local function label(s,a,b,c,size,center)
-        local face=Font:getFace("cfont",math.max(9,math.floor(size*w/720/(Screen:scaleBySize(100)/100))))
+        local face=require("kansofonts").face("cfont",math.max(9,math.floor(size*w/720/(Screen:scaleBySize(100)/100))))
         local t=Text:new{text=tostring(s or ""):gsub("[\r\n]+"," "),face=face,max_width=X(c)-X(0)}
         local dim=t:getSize()
         t:paintTo(bb,X(a)+(center and math.floor((X(c)-X(0)-dim.w)/2) or 0),Y(b)-math.floor(dim.h/2));t:free()
@@ -107,13 +107,13 @@ function Panel:paintTo(bb,x,y)
     rect(0,58,720,1)
     if self.cover then bb:blitFrom(self.cover,X(20)+math.floor((X(137)-X(0)-self.cover:getWidth())/2),Y(74)+math.floor((Y(205)-Y(0)-self.cover:getHeight())/2),0,0,self.cover:getWidth(),self.cover:getHeight())
     else rect(20,74,137,205,BB.Color8(230));label("KANSO",20,165,137,18,true) end
-    local title=Text:new{text=self.title,face=Font:getFace("cfont",math.max(9,math.floor(22*w/720/(Screen:scaleBySize(100)/100))))}
+    local title=Text:new{text=self.title,face=require("kansofonts").face("cfont",math.max(9,math.floor(22*w/720/(Screen:scaleBySize(100)/100))))}
     local titleWidth=title:getSize().w;title:free()
     if titleWidth>X(510)-X(0) then
         local first,second="",""
         for word in self.title:gmatch("%S+") do
             local candidate=first=="" and word or first.." "..word
-            local test=Text:new{text=candidate,face=Font:getFace("cfont",math.max(9,math.floor(22*w/720/(Screen:scaleBySize(100)/100))))}
+            local test=Text:new{text=candidate,face=require("kansofonts").face("cfont",math.max(9,math.floor(22*w/720/(Screen:scaleBySize(100)/100))))}
             local fits=test:getSize().w<=X(510)-X(0);test:free()
             if second=="" and fits then first=candidate else second=second=="" and word or second.." "..word end
         end
