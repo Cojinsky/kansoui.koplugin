@@ -284,16 +284,14 @@ return function(self,bb,x,y)
             local info=(ratio and math.floor(ratio*100).."%" or progress or "")
             local suffix=total and ((info~="" and " · " or "")..total.." p.") or ""
             local iy=top+157+math.max(1,#lines)*17
-            local function width(str,font)
-                local f=require("kansofonts").face(font,math.max(7,round(14*scale/unit)))
-                local t=Text:new{text=str,face=f};local w=t:getSize().w/a;t:free();return w
-            end
-            local iw,sw=width(info,"cfont"),width(suffix,"cfont")
-            local left=u+(210-iw-sw)/2
-            label(info,left,iy,iw+4,14,"cfont")
-            label(info,left+0.65,iy,iw+4,14,"cfont")
-            label(suffix,left+iw+1,iy,sw+4,14,"cfont")
-            label(suffix,left+iw+1.65,iy,sw+4,14,"cfont")
+            -- Use a real bundled bold face, independent of the UI font override.
+            local size=math.max(7,round(15.4*scale/unit))
+            local ok,f=pcall(Font.getFace,Font,"NotoSans-Bold.ttf",size)
+            if not ok or not f then f=Font:getFace("NotoSerif-Bold.ttf",size) end
+            local t=Text:new{text=info..suffix,face=f,max_width=round(210*a),fgcolor=B}
+            local dim=t:getSize()
+            t:paintTo(bb,X(u)+floor((round(210*a)-dim.w)/2),Y(iy)-floor(dim.h/2))
+            t:free()
             label(v.author or "",u,iy+17,210,12,"cfont",true)
             hit("book",u,top,210,230,i)
         end
