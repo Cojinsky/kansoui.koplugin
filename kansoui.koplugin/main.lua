@@ -923,9 +923,7 @@ function Home:fontPanel()
         local key=kind=="ui" and "kanso_ui_font" or "kanso_read_font"
         local function rebuild() picker(kind,title,root,page) end
         local rows={require("kansuchoice").row(title,S:readSetting(key,"Predefinito"),opts,function(v) fonts.select(kind,v) end)}
-        if page>1 then rows[#rows+1]={"Pagina precedente",function() picker(kind,title,root,page-1) end} end
-        if page<pages then rows[#rows+1]={"Pagina successiva",function() picker(kind,title,root,page+1) end} end
-        self.dockPanel=Nav.child(root,{id=6,title=title.." · "..page.."/"..pages,rows=rows,quoteSearch=true,rebuild=rebuild})
+        self.dockPanel=Nav.child(root,{id=6,title=title,rows=rows,quoteSearch=true,rebuild=rebuild,pager=true,page=page,pages=pages,turnPage=function(delta) picker(kind,title,root,page+delta) end})
         self:refreshPanel()
     end
     local root
@@ -1029,7 +1027,7 @@ function Home:touch(g,hold)
         if action=="panelClose" then self:closeDockPanel();return end
         if action=="folderPrev" or action=="folderNext" then
             local p=self.dockPanel;local d=action=="folderPrev" and -1 or 1
-            if p.folder and p.turnPage and p.page+d>=1 and p.page+d<=p.pages then p.turnPage(d) end
+            if (p.folder or p.pager) and p.turnPage and p.page+d>=1 and p.page+d<=p.pages then p.turnPage(d) end
             return
         end
         if action=="orderUp" or action=="orderDown" then

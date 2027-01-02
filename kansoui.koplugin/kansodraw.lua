@@ -627,7 +627,7 @@ return function(self,bb,x,y)
             rect(u+16,top+layout.row,w-32,1,BB.Color8(195))
             hit("panelRow",u,top,w,layout.row,i)
         end
-        if panel.folder then
+        if panel.folder or panel.pager then
             local cy=v+68+#panel.rows*layout.row+24
             for _,dir in ipairs({-1,1}) do
                 local cx=dir==-1 and u+50 or u+w-50
