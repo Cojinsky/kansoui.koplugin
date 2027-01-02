@@ -65,9 +65,16 @@ return function(self,bb,x,y)
         t:free()
         return width
     end
-    local function rounded(u,v,w,h,c)
+    local function rounded(u,v,w,h,c,radius,fill)
         c=c or B
-        local r=math.min(h/2,w/2)
+        local r=math.min(h/2,w/2,radius or h/2)
+        if fill then
+            for yy=0,math.floor(h) do
+                local dy=math.max(0,r-yy,yy-(h-r))
+                local inset=r-math.sqrt(math.max(0,r*r-dy*dy))
+                rect(u+inset,v+yy,w-2*inset,1,fill)
+            end
+        end
         line(u+r,v,u+w-r,v,c);line(u+r,v+h,u+w-r,v+h,c)
         line(u,v+r,u,v+h-r,c);line(u+w,v+r,u+w,v+h-r,c)
         for _,q in ipairs({{u+r,v+r,-1,-1},{u+w-r,v+r,1,-1},{u+r,v+h-r,-1,1},{u+w-r,v+h-r,1,1}}) do
@@ -546,8 +553,8 @@ return function(self,bb,x,y)
         local names={"Wi-Fi","Segnalibri","Luminosità","Modalità notte","Alimentazione","Impostazioni"}
         for i,name in ipairs(names) do
             local cx=(i-.5)*120
-            circle(cx,99,22,BB.Color8(65));require("kansoicons").draw(bb,X(cx),Y(99),scale*.82,i,false,true,BB.Color8(65))
-            if i==1 and self.wifi==false then line(cx-13,86,cx+13,112,W) end
+            circle(cx,99,22,BB.Color8(225));require("kansoicons").draw(bb,X(cx),Y(99),scale*.82,i,false,false,BB.Color8(225))
+            if i==1 and self.wifi==false then line(cx-13,86,cx+13,112,B) end
             local title=T(name);local size=14
             while measure(title,size)>114 and size>11 do size=size-1 end
             label(title,cx-58,139,116,size,"cfont",true)
@@ -568,13 +575,13 @@ return function(self,bb,x,y)
         local layout=require("kansodockpanel").layout(panel)
         local u,v,w,h=layout.x,layout.y,layout.w,layout.h
         rect(u,v,w,h,W)
-        rounded(u,v,w,h,BB.Color8(190))
+        rounded(u,v,w,h,BB.Color8(190),12)
         rect(330,v+10,60,3,BB.Color8(140))
         for _,path in ipairs(icons[panel.id]) do
             for j=1,#path-2,2 do line(u+30+path[j],v+40+path[j+1],u+30+path[j+2],v+40+path[j+3],B) end
         end
         label(L.row(panel.title),u+55,v+40,w-(panel.save and 255 or 165),22,"cfont")
-        rounded(u+w-105,v+22,98,36,BB.Color8(150))
+        rounded(u+w-105,v+22,98,36,BB.Color8(150),18,BB.Color8(225))
         line(u+w-91,v+34,u+w-79,v+46,B);line(u+w-79,v+34,u+w-91,v+46,B)
         label(T("Chiudi"),u+w-70,v+40,62,17,"cfont",true)
         if panel.save then
@@ -599,7 +606,7 @@ return function(self,bb,x,y)
                 label(name,u+24,top+layout.row/2,nw+2,size,"cfont")
                 local bx=u+24+nw+10
                 local bh=math.min(layout.row-8,size+6)
-                rounded(bx,top+(layout.row-bh)/2,vw,bh)
+                rounded(bx,top+(layout.row-bh)/2,vw,bh,BB.Color8(150),bh/2,BB.Color8(225))
                 label(value,bx+5,top+layout.row/2,vw-10,size,"cfont",true)
             else
                 if row.up then

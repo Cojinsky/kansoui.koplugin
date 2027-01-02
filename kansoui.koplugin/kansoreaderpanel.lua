@@ -50,7 +50,7 @@ function Panel:paintTo(bb,x,y)
         t:paintTo(bb,X(a)+(center and math.floor((X(c)-X(0)-dim.w)/2) or 0),Y(b)-math.floor(dim.h/2));t:free()
     end
     local scale=math.min(w/720,h/360)
-    local gray=BB.Color8(65)
+    local gray=BB.Color8(225)
     local function disk(cx,cy,r)
         local rr=math.max(1,math.floor(r*scale))
         for j=-rr,rr do local dx=math.floor(math.sqrt(rr*rr-j*j));bb:paintRect(X(cx)-dx,Y(cy)+j,2*dx+1,1,gray) end
@@ -91,7 +91,7 @@ function Panel:paintTo(bb,x,y)
         require("kansoicons").draw(bb,X(cx),Y(cy),math.min(w/720,h/360),i,i==2 and self.bookmarked)
     end
 
-        for i=1,6 do local cx=60+(i-1)*120;disk(cx,185,22);require("kansoicons").draw(bb,X(cx),Y(185),scale*.82,i,false,true,gray) end
+        for i=1,6 do local cx=60+(i-1)*120;disk(cx,185,22);require("kansoicons").draw(bb,X(cx),Y(185),scale*.82,i,false,false,gray) end
         label("⌃",20,329,65,28,true)
         local ok,battery=pcall(function() return Device:getPowerDevice():getCapacity() end)
         label(os.date("%H:%M")..(ok and ("  ·  "..battery.."%") or ""),490,329,210,20,true)
@@ -140,12 +140,16 @@ function Panel:paintTo(bb,x,y)
     for i=1,6 do
         local cx=222+(i-1)*65
         disk(cx,239,22)
-        require("kansoicons").draw(bb,X(cx),Y(239),scale*.82,i,i==2 and self.bookmarked,true,gray)
+        require("kansoicons").draw(bb,X(cx),Y(239),scale*.82,i,i==2 and self.bookmarked,false,gray)
 
     end
     local function stroke(a,b,c,d)
         local n=math.max(1,math.ceil(math.max(math.abs(c-a),math.abs(d-b))*scale))
         for j=0,n do rect(a+(c-a)*j/n,b+(d-b)*j/n,1.3,1.3,BB.Color8(120)) end
+    end
+    for yy=-18,18 do
+        local dx=math.sqrt(math.max(0,18*18-yy*yy))
+        rect(604-dx,239+yy,78+2*dx,1,gray)
     end
     stroke(604,221,682,221);stroke(604,257,682,257)
     for _,side in ipairs({-1,1}) do
