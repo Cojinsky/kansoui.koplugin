@@ -1019,7 +1019,7 @@ function Home:touch(g,hold)
         if action=="panelClose" then self:closeDockPanel();return end
         if action=="folderPrev" or action=="folderNext" then
             local p=self.dockPanel;local d=action=="folderPrev" and -1 or 1
-            if (p.folder or p.pager) and p.turnPage and p.page+d>=1 and p.page+d<=p.pages then p.turnPage(d) end
+            if require("kansodockpanel").hasPagination(p) and p.page+d>=1 and p.page+d<=p.pages then p.turnPage(d) end
             return
         end
         if action=="orderUp" or action=="orderDown" then
