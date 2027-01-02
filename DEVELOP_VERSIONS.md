@@ -58,3 +58,5 @@ Le versioni precedenti sono snapshot storici, non tutte stabili. Alpha 14 ha cau
 - [Alpha 19.8.20](docs/develop/alpha-19.8.20.md)
 
 - [Alpha 19.8.21](docs/develop/alpha-19.8.21.md)
+
+- [Alpha 19.8.22](docs/develop/alpha-19.8.22.md)

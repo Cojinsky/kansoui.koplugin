@@ -527,7 +527,8 @@ function Home:selectTab(i)
     self.items=groupSeries(self.items)
     self:page(1)
 end
-function Home:page(n)
+function Home:page(n,letter)
+    self.selectedLetter=letter
     local per=self.historyView and 9 or (self.library and 6 or 4)
     self.pages=math.max(1,math.ceil(#self.items/per))
     self.num=(n-1)%self.pages+1
@@ -1090,7 +1091,7 @@ function Home:touch(g,hold)
     elseif action=="manageFolders" then self:manageFolders()
     elseif action=="alphabet" then
         local first=self.library and self.libraryIndex and self.libraryIndex[i]
-        if first then self:page(math.floor((first-1)/6)+1) end
+        if first then self:page(math.floor((first-1)/6)+1,i) end
     elseif action=="prev" then self:onPrev()
     elseif action=="next" then self:onNext()
     elseif action=="shelf" then if i~=self.tab then self:selectTab(i) end

@@ -282,7 +282,7 @@ return function(self,bb,x,y)
                 label(str,u,top+157+(j-1)*17,210,size,"cfont",true)
             end
             local info=(ratio and math.floor(ratio*100).."%" or progress or "")
-            local suffix=total and ((info~="" and " · " or "")..total.." p.") or ""
+            local suffix=pages and (" · "..pages:gsub("%s*/%s*","/")) or (total and (" · "..total.." p.") or "")
             local iy=top+157+math.max(1,#lines)*17
             if v.author and v.author:match("%S") then
                 label(v.author,u,iy,210,12,"cfont",true)
@@ -316,19 +316,25 @@ return function(self,bb,x,y)
             label(r,u,top+280,210,16,serif,true)
             local mode=G_reader_settings:readSetting("kanso_library_progress","Pagine")
             local progress,pages,ratio=require("kansoprogress").describe(v)
-            label(progress,u,top+302,210,15,"cfont",true)
-            if mode~="Percentuale" and pages then label(pages,u,top+322,210,14,"cfont",true) end
+            local info=require("kansoprogress").inline(T(progress),mode~="Percentuale" and pages or nil)
+            local size=math.max(7,round(15.4*scale/unit))
+            local ok,f=pcall(Font.getFace,Font,"NotoSans-Bold.ttf",size)
+            if not ok or not f then f=Font:getFace("NotoSerif-Bold.ttf",size) end
+            local t=Text:new{text=info,face=f,max_width=round(210*a),fgcolor=B}
+            local dim=t:getSize()
+            t:paintTo(bb,X(u)+floor((round(210*a)-dim.w)/2),Y(top+302)-floor(dim.h/2))
+            t:free()
             if mode=="Barra" and ratio then
-                rect(u+35,top+335,140,4,BB.Color8(190))
-                if ratio>0 then rect(u+35,top+335,math.max(1,140*ratio),4,B) end
+                rect(u+35,top+320,140,4,BB.Color8(190))
+                if ratio>0 then rect(u+35,top+320,math.max(1,140*ratio),4,B) end
             end
-            hit("book",u,top,210,340,i)
+            hit("book",u,top,210,330,i)
         end
         label("‹",12,817,40,30,serif,true);hit("prev",12,790,40,45)
         label("›",668,817,40,30,serif,true);hit("next",668,790,40,45)
         local alphabet="#ABCDEFGHIJKLMNOPQRSTUVWXYZ"
         local step=616/#alphabet
-        local active=self.visible[1] and require("kansolibrary").initial(self.visible[1].title)
+        local active=self.selectedLetter or (self.visible[1] and require("kansolibrary").initial(self.visible[1].title))
         for i=1,#alphabet do
             local letter=alphabet:sub(i,i)
             local u=52+(i-1)*step

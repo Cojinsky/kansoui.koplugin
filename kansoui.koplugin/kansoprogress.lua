@@ -15,4 +15,8 @@ function M.describe(v)
     if pages then return "Iniziato",pages,nil end
     return "Da leggere",nil,nil
 end
+function M.inline(progress,pages)
+    if not pages then return progress end
+    return progress.." · "..pages:gsub("%s*/%s*","/")
+end
 return M
