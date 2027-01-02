@@ -282,9 +282,18 @@ return function(self,bb,x,y)
                 label(str,u,top+157+(j-1)*17,210,size,"cfont",true)
             end
             local info=(ratio and math.floor(ratio*100).."%" or progress or "")
-            if total then info=info..(info~="" and " · " or "")..total.." p." end
-            label(info,u,top+210,210,14,"cfont",true)
-            label(v.author or "",u,top+227,210,12,"cfont",true)
+            local suffix=total and ((info~="" and " · " or "")..total.." p.") or ""
+            local iy=top+157+math.max(1,#lines)*17
+            local function width(str,font)
+                local f=require("kansofonts").face(font,math.max(7,round(14*scale/unit)))
+                local t=Text:new{text=str,face=f};local w=t:getSize().w/a;t:free();return w
+            end
+            local iw,sw=width(info,"cfont"),width(suffix,"cfont")
+            local left=u+(210-iw-sw)/2
+            label(info,left,iy,iw+4,14,"cfont")
+            label(info,left+0.65,iy,iw+4,14,"cfont")
+            label(suffix,left+iw+1,iy,sw+4,14,"cfont")
+            label(v.author or "",u,iy+17,210,12,"cfont",true)
             hit("book",u,top,210,230,i)
         end
         for j=0,12 do rect(25+j,805-j/2,1,j+1,self.num>1 and B or BB.Color8(185)) end; if self.num>1 then hit("prev",12,790,60,45) end
