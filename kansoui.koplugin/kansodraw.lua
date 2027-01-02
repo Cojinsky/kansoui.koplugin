@@ -256,18 +256,40 @@ return function(self,bb,x,y)
         for i,v in ipairs(self.visible) do
             local u=20+230*((i-1)%3)
             local top=65+240*floor((i-1)/3)
-            image(v,u+48,top,134,170,false)
+            image(v,u+48,top,134,145,false)
             local progress,pages,ratio=require("kansoprogress").describe(v)
-            if ratio then rect(u+135,top,47,24,B);label(math.floor(ratio*100).."%",u+135,top+17,47,13,"cfont",true,W) end
-            local total=pages and pages:match("/ (%d+)")
-            if total then rect(u+50,top+145,65,23,W);box(u+50,top+145,65,23);label(total.." p.",u+50,top+162,65,13,"cfont",true) end
-            label(v.title,u,top+192,210,17,serif,true)
-            label(v.author or "",u,top+215,210,14,"cfont",true)
+            local total=pages and pages:match("/ (%d+)") or tonumber(v.pages)
+            local title=cleanTitle(v)
+            if G_reader_settings:readSetting("kanso_history_title","Breve")=="Breve" then
+                local number=title:match("[#]%s*(%d+)")
+                local vol=title:match("[Vv]ol%.?%s*(%d+)") or title:match("(%d+)%s*$")
+                if title:lower():find("aomanju",1,true) then
+                    title="Aomanju"..(vol and " – Vol. "..vol or "")
+                elseif number then title=title:match("^(.-)#").."#"..number
+                else title=title:match("^(.-)%s+|%s+") or title end
+            end
+            local lines,current={},""
+            for word in title:gmatch("%S+") do
+                local candidate=current=="" and word or current.." "..word
+                if current~="" and measure(candidate,15)>204 and #lines<2 then
+                    lines[#lines+1]=current;current=word
+                else current=candidate end
+            end
+            if current~="" then lines[#lines+1]=current end
+            for j,str in ipairs(lines) do
+                local size=15
+                while size>11 and measure(str,size)>200 do size=size-1 end
+                label(str,u,top+157+(j-1)*17,210,size,"cfont",true)
+            end
+            local info=(ratio and math.floor(ratio*100).."%" or progress or "")
+            if total then info=info..(info~="" and " · " or "")..total.." p." end
+            label(info,u,top+210,210,14,"cfont",true)
+            label(v.author or "",u,top+227,210,12,"cfont",true)
             hit("book",u,top,210,230,i)
         end
-        label("‹",12,817,60,30,serif,true);hit("prev",12,790,60,45)
+        for j=0,12 do rect(25+j,805-j/2,1,j+1,self.num>1 and B or BB.Color8(185)) end; if self.num>1 then hit("prev",12,790,60,45) end
         label(T("Pagina").." "..self.num.." / "..self.pages,90,817,540,19,"cfont",true)
-        label("›",648,817,60,30,serif,true);hit("next",648,790,60,45)
+        for j=0,12 do rect(680-j,805-j/2,1,j+1,self.num<self.pages and B or BB.Color8(185)) end; if self.num<self.pages then hit("next",648,790,60,45) end
     elseif self.library then
         label(T("Libreria"),25,35,430,32)
         box(470,12,225,47)

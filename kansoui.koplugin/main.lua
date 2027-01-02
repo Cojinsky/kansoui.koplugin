@@ -973,6 +973,7 @@ function Home:optionRows()
         require("kansuchoice").row("Progressi Libreria",S:readSetting("kanso_library_progress","Pagine"),
             {{"Pagine","Pagine"},{"Barra","Barra"},{"Percentuale","Percentuale"}},
             function(value) S:saveSetting("kanso_library_progress",value) end),
+        require("kansuchoice").row("Titoli Cronologia",S:readSetting("kanso_history_title","Breve"),{{"Breve","Breve"},{"Completo","Completo"}},function(value) S:saveSetting("kanso_history_title",value) end),
         require("kansuchoice").row("Numero massimo icone Dock",tostring(require("kansolibrary").dockLimit()),
             {{"3","3"},{"4","4"},{"5","5"},{"6","6"},{"7","7"}},function(value) S:saveSetting("kanso_dock_limit",tonumber(value)) end),
         {"Ordina Dock…",function()
