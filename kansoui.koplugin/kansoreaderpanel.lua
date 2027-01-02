@@ -157,7 +157,7 @@ function Panel:paintTo(bb,x,y)
         local px,py=cx,221
         for j=1,32 do local t=-math.pi/2+j*math.pi/32;local xx,yy=cx+side*18*math.cos(t),239+18*math.sin(t);stroke(px,py,xx,yy);px,py=xx,yy end
     end
-    stroke(601,233,613,245);stroke(613,233,601,245)
+    require("kansoicons").draw(bb,X(607),Y(239),scale*.82,7,false,false,gray)
     label(T("Esci"),625,239,70,19,true)
     label("⌃",20,329,65,28,true)
     local ok,battery=pcall(function() return Device:getPowerDevice():getCapacity() end)
