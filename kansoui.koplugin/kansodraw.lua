@@ -251,51 +251,45 @@ return function(self,bb,x,y)
         box(u,v,w,h)
     end
     rect(0,0,720,930,W)
+    local function bookDetails(v,u,y,bar)
+        local title=cleanTitle(v)
+        local name,subtitle=title:match("^(.- #%d+) – (.+)$")
+        if not name then
+            local series,sub,vol=title:match("^(.-) – (.-) – Vol%. (%d+)$")
+            if series then name=series.." – Vol. "..vol;subtitle=sub end
+        end
+        if not name then name,subtitle=title:match("^(.-) – (.+)$") end
+        name=name or title
+        local function fitted(str,yy,size,font)
+            while size>10 and measure(str,size)>200 do size=size-1 end
+            label(str,u,yy,210,size,font,true)
+        end
+        fitted(name,y,16,serif)
+        if subtitle and subtitle~="" then y=y+17;fitted(subtitle,y,14,"cfont") end
+        if type(v.author)=="string" and v.author:match("%S") then y=y+16;fitted(v.author,y,12,"cfont") end
+        local progress,pages,ratio=require("kansoprogress").describe(v)
+        local mode=G_reader_settings:readSetting("kanso_library_progress","Pagine")
+        local info=require("kansoprogress").inline(T(progress),mode~="Percentuale" and pages or nil)
+        y=y+17
+        local size=math.max(7,round(15.4*scale/unit))
+        local ok,f=pcall(Font.getFace,Font,"NotoSans-Bold.ttf",size)
+        if not ok or not f then f=Font:getFace("NotoSerif-Bold.ttf",size) end
+        local t=Text:new{text=info,face=f,max_width=round(210*a),fgcolor=B}
+        local dim=t:getSize()
+        t:paintTo(bb,X(u)+floor((round(210*a)-dim.w)/2),Y(y)-floor(dim.h/2))
+        t:free()
+        if bar and mode=="Barra" and ratio then
+            rect(u+35,y+12,140,4,BB.Color8(190))
+            if ratio>0 then rect(u+35,y+12,math.max(1,140*ratio),4,B) end
+        end
+    end
     if self.historyView then
         label(T("Cronologia").." ("..#self.items..")",25,35,670,28)
         for i,v in ipairs(self.visible) do
             local u=20+230*((i-1)%3)
             local top=65+240*floor((i-1)/3)
             image(v,u+48,top,134,145,false)
-            local progress,pages,ratio=require("kansoprogress").describe(v)
-            local total=pages and pages:match("/ (%d+)") or tonumber(v.pages)
-            local title=cleanTitle(v)
-            if G_reader_settings:readSetting("kanso_history_title","Breve")=="Breve" then
-                local number=title:match("[#]%s*(%d+)")
-                local vol=title:match("[Vv]ol%.?%s*(%d+)") or title:match("(%d+)%s*$")
-                if title:lower():find("aomanju",1,true) then
-                    title="Aomanju"..(vol and " – Vol. "..vol or "")
-                elseif number then title=title:match("^(.-)#").."#"..number
-                else title=title:match("^(.-)%s+|%s+") or title end
-            end
-            local lines,current={},""
-            for word in title:gmatch("%S+") do
-                local candidate=current=="" and word or current.." "..word
-                if current~="" and measure(candidate,15)>204 and #lines<2 then
-                    lines[#lines+1]=current;current=word
-                else current=candidate end
-            end
-            if current~="" then lines[#lines+1]=current end
-            for j,str in ipairs(lines) do
-                local size=15
-                while size>11 and measure(str,size)>200 do size=size-1 end
-                label(str,u,top+157+(j-1)*17,210,size,"cfont",true)
-            end
-            local info=(ratio and math.floor(ratio*100).."%" or progress or "")
-            local suffix=pages and (" · "..pages:gsub("%s*/%s*","/")) or (total and (" · "..total.." p.") or "")
-            local iy=top+157+math.max(1,#lines)*17
-            if v.author and v.author:match("%S") then
-                label(v.author,u,iy,210,12,"cfont",true)
-                iy=iy+17
-            end
-            -- Use a real bundled bold face, independent of the UI font override.
-            local size=math.max(7,round(15.4*scale/unit))
-            local ok,f=pcall(Font.getFace,Font,"NotoSans-Bold.ttf",size)
-            if not ok or not f then f=Font:getFace("NotoSerif-Bold.ttf",size) end
-            local t=Text:new{text=info..suffix,face=f,max_width=round(210*a),fgcolor=B}
-            local dim=t:getSize()
-            t:paintTo(bb,X(u)+floor((round(210*a)-dim.w)/2),Y(iy)-floor(dim.h/2))
-            t:free()
+            bookDetails(v,u,top+157,false)
             hit("book",u,top,210,230,i)
         end
         for j=0,12 do rect(25+j,805-j/2,1,j+1,self.num>1 and B or BB.Color8(185)) end; if self.num>1 then hit("prev",12,790,60,45) end
@@ -310,28 +304,8 @@ return function(self,bb,x,y)
         for i,v in ipairs(self.visible) do
             local u=30+230*((i-1)%3)
             local top=110+350*floor((i-1)/3)
-            image(v,u+25,top,160,235,false)
-            local l,r=v.title:match("^(.-) – (.+)$")
-            if not l or measure(l,17)>210 then l,r=split(v.title) end
-            local ls,rs=17,16
-            while ls>11 and measure(l,ls)>200 do ls=ls-1 end
-            while rs>11 and measure(r,rs)>200 do rs=rs-1 end
-            label(l,u,top+257,210,ls,serif,true)
-            label(r,u,top+280,210,rs,serif,true)
-            local mode=G_reader_settings:readSetting("kanso_library_progress","Pagine")
-            local progress,pages,ratio=require("kansoprogress").describe(v)
-            local info=require("kansoprogress").inline(T(progress),mode~="Percentuale" and pages or nil)
-            local size=math.max(7,round(15.4*scale/unit))
-            local ok,f=pcall(Font.getFace,Font,"NotoSans-Bold.ttf",size)
-            if not ok or not f then f=Font:getFace("NotoSerif-Bold.ttf",size) end
-            local t=Text:new{text=info,face=f,max_width=round(210*a),fgcolor=B}
-            local dim=t:getSize()
-            t:paintTo(bb,X(u)+floor((round(210*a)-dim.w)/2),Y(top+302)-floor(dim.h/2))
-            t:free()
-            if mode=="Barra" and ratio then
-                rect(u+35,top+320,140,4,BB.Color8(190))
-                if ratio>0 then rect(u+35,top+320,math.max(1,140*ratio),4,B) end
-            end
+            image(v,u+25,top,160,215,false)
+            bookDetails(v,u,top+229,true)
             hit("book",u,top,210,330,i)
         end
         label("‹",12,817,40,30,serif,true);hit("prev",12,790,40,45)
