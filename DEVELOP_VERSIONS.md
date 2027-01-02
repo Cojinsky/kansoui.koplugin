@@ -52,3 +52,5 @@ Le versioni precedenti sono snapshot storici, non tutte stabili. Alpha 14 ha cau
 | 2 | [README](docs/develop/alpha-2.md) | [ZIP](https://github.com/Cojinsky/kansoui.koplugin/archive/c993f0e0a2341ff6742ec9444568b6dbd42c69e1.zip) |
 
 - [Alpha 19.8.18](docs/develop/alpha-19.8.18.md)
+
+- [Alpha 19.8.19](docs/develop/alpha-19.8.19.md)

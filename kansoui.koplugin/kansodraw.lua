@@ -293,6 +293,7 @@ return function(self,bb,x,y)
             label(info,left,iy,iw+4,14,"cfont")
             label(info,left+0.65,iy,iw+4,14,"cfont")
             label(suffix,left+iw+1,iy,sw+4,14,"cfont")
+            label(suffix,left+iw+1.65,iy,sw+4,14,"cfont")
             label(v.author or "",u,iy+17,210,12,"cfont",true)
             hit("book",u,top,210,230,i)
         end
