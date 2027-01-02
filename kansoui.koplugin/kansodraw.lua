@@ -22,6 +22,7 @@ local function split(q)
     if not k or #q<15 then return q,"" end
     return q:sub(1,k-1),q:sub(k+1)
 end
+local Solar=require("kansosolar")
 local icons={
  {{-14,0,0,-13,14,0},{-10,-3,-10,12,-3,12,-3,3,3,3,3,12,10,12,10,-3}},
  {{-12,11,-12,-12,-6,-12,-6,11,-12,11},{-2,11,-2,-12},{2,-11,7,-12,13,10,8,11,2,-11}},
@@ -505,7 +506,8 @@ return function(self,bb,x,y)
         if selected then
             for yy=0,63 do local rr=10;local dy=math.max(0,rr-yy,yy-(63-rr));local inset=rr-math.sqrt(math.max(0,rr*rr-dy*dy));rect(u+5+inset,860+yy,dw-10-2*inset,1,BB.Color8(65)) end
         end
-        if id==7 then require("kansoicons").draw(bb,X(u+dw/2),Y(879),scale,8,false,selected) else
+        if Solar.draw(bb,X(u+dw/2),Y(879),32*scale,Solar.dock[id],selected) then
+        elseif id==7 then require("kansoicons").draw(bb,X(u+dw/2),Y(879),scale,8,false,selected) else
         for _,path in ipairs(icons[id]) do
             for j=1,#path-2,2 do line(u+dw/2+path[j],879+path[j+1],u+dw/2+path[j+2],879+path[j+3],col) end
         end
@@ -538,12 +540,12 @@ return function(self,bb,x,y)
         end
         local tw=720/7
         box(0,0,tw,58)
-        sliders(tw/2,29)
+        if not Solar.draw(bb,X(tw/2),Y(29),38*scale,"toggles",false) then sliders(tw/2,29) end
         local Icon=require("ui/widget/iconwidget")
         local nativeIcons={"appbar.filebrowser","kansoui.menu","appbar.settings","appbar.tools","appbar.search","appbar.menu"}
         for i,name in ipairs(nativeIcons) do
             local args={icon=name,width=round(38*scale),height=round(38*scale),alpha=true}
-            if name=="kansoui.menu" then args.file=self.owner.path.."/kansoui.menu.svg" end
+            if name=="kansoui.menu" then args.file=self.owner.path.."/kansoui.menu.svg" else args.file=Solar.path(name) end
             local widget=Icon:new(args)
             local dim=widget:getSize()
             widget:paintTo(bb,X((i+.5)*tw)-floor(dim.w/2),Y(29)-floor(dim.h/2))
@@ -577,12 +579,14 @@ return function(self,bb,x,y)
         rect(u,v,w,h,W)
         rounded(u,v,w,h,BB.Color8(190),12)
         rect(330,v+10,60,3,BB.Color8(140))
+        if not Solar.draw(bb,X(u+30),Y(v+40),32*scale,Solar.dock[panel.id],false) then
         for _,path in ipairs(icons[panel.id]) do
             for j=1,#path-2,2 do line(u+30+path[j],v+40+path[j+1],u+30+path[j+2],v+40+path[j+3],B) end
         end
+        end
         label(L.row(panel.title),u+55,v+40,w-(panel.save and 255 or 165),22,"cfont")
         rounded(u+w-105,v+22,98,36,BB.Color8(150),18,BB.Color8(225))
-        line(u+w-91,v+34,u+w-79,v+46,B);line(u+w-79,v+34,u+w-91,v+46,B)
+        if not Solar.draw(bb,X(u+w-85),Y(v+40),18*scale,"close",false) then line(u+w-91,v+34,u+w-79,v+46,B);line(u+w-79,v+34,u+w-91,v+46,B) end
         label(T("Chiudi"),u+w-70,v+40,62,17,"cfont",true)
         if panel.save then
             saveIcon(u+w-184,v+31)

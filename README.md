@@ -1,6 +1,6 @@
 # Kanso UI per KOReader
 
-Una Home in italiano per lettori e-ink. Mostra l’ultimo libro, le copertine e gli scaffali ricavati dalle cartelle della libreria. Il ramo `develop` contiene **0.2.0 Alpha 19.8.15** per i test. [Storico delle versioni develop](DEVELOP_VERSIONS.md).
+Una Home in italiano per lettori e-ink. Mostra l’ultimo libro, le copertine e gli scaffali ricavati dalle cartelle della libreria. Il ramo `develop` contiene **0.2.0 Alpha 19.8.16** per i test. [Storico delle versioni develop](DEVELOP_VERSIONS.md).
 
 [Scarica la precedente Alpha 2](https://github.com/Cojinsky/kansoui.koplugin/releases/download/v0.2.0-alpha.2/kansoui.koplugin.zip) · [Versioni](https://github.com/Cojinsky/kansoui.koplugin/releases)
 
@@ -43,3 +43,5 @@ Preferire le viste integrate quando esiste un equivalente funzionale. Vedi tutti
 
 ### Pannelli integrati
 Un solo pannello attivo, superficie pulita sopra il Dock, refresh completo alle transizioni, touch del pannello precedente invalidato e ritorno al padre. I dialoghi esterni restano gestiti da KOReader.
+
+Solar Mono integration: install the original solariconpack.koplugin alongside Kanso UI. Icons by pxlflux, based on Solar by 480 Design. Original Kanso logo and fallback icons retained.
