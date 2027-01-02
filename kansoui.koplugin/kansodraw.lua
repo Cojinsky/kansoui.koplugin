@@ -311,9 +311,13 @@ return function(self,bb,x,y)
             local u=30+230*((i-1)%3)
             local top=110+350*floor((i-1)/3)
             image(v,u+25,top,160,235,false)
-            local l,r=split(v.title)
-            label(l,u,top+257,210,17,serif,true)
-            label(r,u,top+280,210,16,serif,true)
+            local l,r=v.title:match("^(.-) – (.+)$")
+            if not l or measure(l,17)>210 then l,r=split(v.title) end
+            local ls,rs=17,16
+            while ls>11 and measure(l,ls)>200 do ls=ls-1 end
+            while rs>11 and measure(r,rs)>200 do rs=rs-1 end
+            label(l,u,top+257,210,ls,serif,true)
+            label(r,u,top+280,210,rs,serif,true)
             local mode=G_reader_settings:readSetting("kanso_library_progress","Pagine")
             local progress,pages,ratio=require("kansoprogress").describe(v)
             local info=require("kansoprogress").inline(T(progress),mode~="Percentuale" and pages or nil)

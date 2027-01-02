@@ -24,8 +24,9 @@ function Panel:init()
     local okmark,marked=pcall(function() return r.bookmark:isPageBookmarked() end)
     self.bookmarked=okmark and marked or false
     local props=r.doc_props or r.doc_settings:readSetting("doc_props") or {}
-    self.title=props.title or r.document.file:match("[^/]+$")
-    self.author=props.authors or ""
+    local title,author=require("kansotitles").resolve(r.document.file:match("[^/]+$"),props.title,r.bookinfoit,r.document.file)
+    self.title=title
+    self.author=author or props.authors or ""
     local ok,p,n=pcall(function() return r:getCurrentPage(),r.document:getPageCount() end)
     self.page=ok and tonumber(p) or tonumber(r.doc_settings:readSetting("last_page"))
     self.total=ok and tonumber(n) or tonumber(r.doc_settings:readSetting("doc_pages"))

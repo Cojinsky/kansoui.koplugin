@@ -241,20 +241,9 @@ function Home:loadBook(item)
             item.completed=type(summary)=="table" and summary.status=="complete"
         end
     end)
-    -- Only read the entry for this exact path. Prefer local metadata.
-    local bit=self.fm.bookinfoit
-    if bit and bit.getCached then
-        local ok,r=pcall(bit.getCached,bit,item.path)
-        if ok and type(r)=="table" then
-            if (r.comic_identity_url or r.author_source) and type(r.display_title)=="string" and r.display_title~=""
-                and (item.title==displayStem(item.name) or item.title==item.name:gsub("%.[^%.]+$","")) then
-                item.title=r.display_title
-            end
-            if (not item.author or item.author=="") and r.author_source and type(r.author)=="string" and r.author~="" then
-                item.author=r.author
-            end
-        end
-    end
+    local title,author=require("kansotitles").resolve(item.name,item.title,self.fm.bookinfoit,item.path)
+    item.title=title
+    if author then item.author=author end
 end
 function Home:updateWifi()
     pcall(function()
@@ -367,7 +356,7 @@ function Home:reload()
             pcall(function()
                 local props=self.fm.bookinfo:getDocProps(last,nil,true)
                 self.hero.author=props.authors
-                if props.title and props.title~="" then self.hero.title=props.title end
+                if props.title and props.title~="" then self.hero.title=require("kansotitles").resolve(self.hero.name,props.title,self.fm.bookinfoit,last) end
             end)
         end
     end
@@ -461,7 +450,7 @@ function Home:seriesPage(n)
         if not src then break end
         local book={name=src.name,path=src.path}
         self:loadBook(book)
-        local title=src.number and ("Vol. "..src.number) or book.title:gsub("_"," ")
+        local title=book.title
         p.cells[i+1]={x=p.x+21+158*(i%3),y=p.y+90+218*math.floor(i/3),
             w=146,h=201,book=book,title=title}
     end
@@ -937,11 +926,12 @@ end
 function Home:optionRows()
     local function yesno(title,k,invert)
         local active=S:isTrue(k)
+        if k=="kanso_smart_titles_disabled" then active=S:readSetting("kanso_smart_titles",true)==false end
         if invert then active=not active end
         return require("kansuchoice").row(title,active and "Sì" or "No",{{"Sì","Sì"},{"No","No"}},function(value)
             local enabled=value=="Sì"
             if invert then enabled=not enabled end
-            S:saveSetting(k,enabled)
+            if k=="kanso_smart_titles_disabled" then S:saveSetting("kanso_smart_titles",not enabled) else S:saveSetting(k,enabled) end
             if k=="kanso_text" then self:refresh() end
         end)
     end
@@ -949,6 +939,9 @@ function Home:optionRows()
         {"Chiudi Kanso UI",function() self.owner:closeKanso() end},
         require("kansuchoice").row("Lingua",S:readSetting("kanso_language","it")=="en" and "English" or "Italiano",{{"Italiano","Italiano"},{"English","English"}},function(value) S:saveSetting("kanso_language",value=="English" and "en" or "it") end),
         {"Font",function() self:fontPanel() end},
+        yesno("Normalizzazione titoli","kanso_smart_titles_disabled",true),
+        require("kansuchoice").row("Priorità BookInfo IT",S:readSetting("kanso_title_bookinfo",true) and "Sì" or "No",{{"Sì","Sì"},{"No","No"}},function(value) S:saveSetting("kanso_title_bookinfo",value=="Sì") end),
+        {"Aggiorna titoli",function() self:reload() end},
         {"Nome nel saluto",function()
             local d
             d=require("ui/widget/inputdialog"):new{title=T("Il tuo nome"),input=S:readSetting("kanso_name",""),
