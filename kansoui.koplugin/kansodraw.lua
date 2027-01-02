@@ -284,6 +284,10 @@ return function(self,bb,x,y)
             local info=(ratio and math.floor(ratio*100).."%" or progress or "")
             local suffix=total and ((info~="" and " · " or "")..total.." p.") or ""
             local iy=top+157+math.max(1,#lines)*17
+            if v.author and v.author:match("%S") then
+                label(v.author,u,iy,210,12,"cfont",true)
+                iy=iy+17
+            end
             -- Use a real bundled bold face, independent of the UI font override.
             local size=math.max(7,round(15.4*scale/unit))
             local ok,f=pcall(Font.getFace,Font,"NotoSans-Bold.ttf",size)
@@ -292,7 +296,6 @@ return function(self,bb,x,y)
             local dim=t:getSize()
             t:paintTo(bb,X(u)+floor((round(210*a)-dim.w)/2),Y(iy)-floor(dim.h/2))
             t:free()
-            label(v.author or "",u,iy+17,210,12,"cfont",true)
             hit("book",u,top,210,230,i)
         end
         for j=0,12 do rect(25+j,805-j/2,1,j+1,self.num>1 and B or BB.Color8(185)) end; if self.num>1 then hit("prev",12,790,60,45) end
