@@ -70,3 +70,7 @@ Shared library/history metadata layout: series, subtitle, author, bold progress.
 ## Alpha 19.8.24.1
 
 Hotfix T14.5-B01: distinguish folder action panels from paginated folder selectors. Shared pagination guard for layout, drawing and touch; retain folder action dispatch and existing page counters. Hardware retest pending.
+
+## Alpha 19.8.24.2
+
+Folder hotfix: exclude Kindle documents/Downloads from automatic listings, skip automatic AZW/AZW3 cover extraction and hero metadata fallback, retain explicit reading support, rebuild folder manager after changes and preserve rebuilt parent after save. No file deletion. Diagnostic logging. Progressive indexing and long-press selection deferred; device validation pending.

@@ -57,6 +57,14 @@ function D.snapshot(ui)
     end
     ui.doc_settings:saveSetting("kanso_position_v1",t)
 end
+function D.amazonInternal(path)
+    local p=path:lower():gsub("/+$","")
+    return p=="/mnt/us/documents/downloads" or p:find("/mnt/us/documents/downloads/",1,true)==1
+end
+function D.safeAutoCover(path)
+    local ext=path:lower():match("%.([%w]+)$")
+    return not D.amazonInternal(path) and ext~="azw" and ext~="azw3"
+end
 function D.list(lfs,root,folders)
     local out={}
     local ok=pcall(function()
@@ -65,8 +73,8 @@ function D.list(lfs,root,folders)
                 local path=root:gsub("/+$","").."/"..name
                 local mode=lfs.attributes(path,"mode")
                 local ext=name:lower():match("%.([%w]+)$")
-                if mode=="directory" or (not folders and mode=="file" and ext and
-                  (" epub cbz cbr pdf fb2 mobi azw azw3 djvu txt html htm md rtf doc docx chm zip cb7 "):find(" "..ext.." ",1,true)) then
+                if not D.amazonInternal(path) and (mode=="directory" or (not folders and mode=="file" and ext and
+                  (" epub cbz cbr pdf fb2 mobi azw azw3 djvu txt html htm md rtf doc docx chm zip cb7 "):find(" "..ext.." ",1,true))) then
                     out[#out+1]={path=path,name=name,dir=mode=="directory"}
                 end
             end

@@ -352,7 +352,7 @@ function Home:reload()
     if exists(last,"file") then
         self.hero={path=last,name=last:match("[^/]+$")}
         self:loadBook(self.hero)
-        if not self.hero.author then
+        if not self.hero.author and D.safeAutoCover(last) then
             pcall(function()
                 local props=self.fm.bookinfo:getDocProps(last,nil,true)
                 self.hero.author=props.authors
@@ -575,7 +575,7 @@ function Home:queue()
     local function add(v)
         if not v or v.dir or keep[v.path] then return end
         keep[v.path]=true
-        if self.cache[v.path]==nil then todo[#todo+1]=v.path end
+        if self.cache[v.path]==nil and D.safeAutoCover(v.path) then todo[#todo+1]=v.path end
     end
     add(self.hero)
     if self.popup then
@@ -621,7 +621,7 @@ function Home:queue()
             if v.volumes then
                 for i=2,#v.volumes do
                     local path=v.volumes[i].path
-                    if not keep[path] and self.cache[path]==nil then candidate=path;break end
+                    if not keep[path] and self.cache[path]==nil and D.safeAutoCover(path) then candidate=path;break end
                 end
             end
             if candidate then break end
@@ -808,10 +808,17 @@ function Home:chooseOption(row,after)
     end)
 end
 function Home:folderRefresh(parent,library)
+    self.rev=(self.rev or 0)+1
+    log.info("Kanso folder refresh",S:readSetting("kanso_root"))
     self:reload()
     if library then self:showLibrary() end
-    self.dockPanel=parent
-    self:refreshPanel()
+    if parent and parent.folderManager then
+        self.dockPanel=Nav.parent(parent)
+        self:manageFolders()
+    else
+        self.dockPanel=parent
+        self:refreshPanel()
+    end
 end
 function Home:folderInput(title,value,callback)
     local dialog
@@ -878,7 +885,7 @@ function Home:manageFolders()
             self.dockPanel=Nav.child(current,{id=2,title="Rimuovi cartella aggiuntiva",rows=list,folder=true})
             self:refreshPanel()
         end}}
-    self.dockPanel=Nav.child(parent,{id=2,title="Gestione cartelle",rows=rows,folder=true})
+    self.dockPanel=Nav.child(parent,{id=2,title="Gestione cartelle",rows=rows,folder=true,folderManager=true})
     self:refreshPanel()
 end
 function Home:quoteSearch()
@@ -1035,7 +1042,7 @@ function Home:touch(g,hold)
             local panel=self.dockPanel
             self:closeDockPanel()
             safe(panel.save)
-            self.dockPanel=Nav.parent(panel)
+            if not panel.folder then self.dockPanel=Nav.parent(panel) end
             if self.dockPanel and self.dockPanel.id==6 and not self.dockPanel.folder and not self.dockPanel.quoteSearch then self.dockPanel.rows=self:optionRows() end
             self:refreshPanel()
             return
